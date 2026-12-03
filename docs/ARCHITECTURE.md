@@ -1,0 +1,78 @@
+# MarketPulse AI architecture
+
+The non-commercial academic MVP has a strict $0 budget. The backend, frontend, open-source LangGraph workflow, model inference, and SQLite storage run on the user's machine. External dependencies are limited to free distribution channels and permitted public news sources. The MVP excludes commercial LLM keys, paid APIs and cloud services, hosted tracing, and trial credits.
+
+## Phase 1 foundation
+
+| Module | Responsibility |
+| --- | --- |
+| `backend/app/main.py` | Create FastAPI, register CORS and routes, and manage database startup and shutdown |
+| `backend/app/config.py` | Validate environment configuration and resolve relative database paths from the project root |
+| `backend/app/database.py` | Initialize the SQLite file, enable write-ahead logging, and construct the SQLAlchemy Core engine |
+| `backend/app/api/health.py` and `backend/app/schemas.py` | Return the typed `GET /health` response |
+| `backend/tests/` | Exercise HTTP routes, application startup, CORS, configuration, and SQLite transaction behavior |
+
+Application startup fails if SQLite initialization fails. The health endpoint reports application liveness after startup. SQLite enforces foreign keys on each connection. The engine uses `NullPool` so connections close when their contexts exit.
+
+## Phase 2 collection
+
+| Module | Responsibility |
+| --- | --- |
+| `companies.py` | Configurable ticker registry with precise aliases, context terms for ambiguous names, and optional SEC CIKs |
+| `collectors/` | Common async interface and independent adapters. HTTPX uses per-source pacing, timeouts, bounded exponential backoff, and `Retry-After`. Feedparser handles RSS test fixtures. |
+| `services/preprocessing.py` and `services/collection.py` | Normalize and validate metadata, check lookback and relevance, isolate source failures, and report collection counts |
+| `news_repository.py` | Persist canonical articles and source observations, deduplicate across runs, and paginate by ticker and provenance channel |
+| `api/news.py` | Expose the registry, on-demand collection, and the stored-news API through OpenAPI |
+
+Each collection runs its source adapters concurrently. GDELT requests are spaced at least 5.2 seconds apart per backend process based on its advertised five-second minimum. EDGAR requests are spaced at least half a second apart. With multiple backend processes, keep their combined rate within source limits. HTTP 429 and transient server failures use bounded retries. If a long cooldown is requested, the collector surfaces a source error and retains the cooldown for subsequent requests.
+
+The service cleans HTML and normalizes Unicode and whitespace. It removes known tracking parameters and fragments while preserving meaningful query parameters. Ambiguous names require company context or an explicit ticker reference. Product-only headlines require business or market context. Exact canonical URLs match within the same ticker. Exact normalized titles of at least five words can also match when dates are within 24 hours. With a missing date, title matches require the same known publisher and different channels. The pipeline does not use fuzzy matching or fetch article pages to resolve links.
+
+SQLite initializes `articles` and `article_observations` at startup. Each write transaction reserves the SQLite writer before checking for duplicate evidence. The initial ID is a SHA-256 hash of ticker and canonical URL. The representative can favor a direct or better-dated observation without changing its ID. A later observation that links two existing groups consolidates evidence under one existing ID. Stored source filters match any observation. The API exposes plain-text metadata and citations. Publication dates remain nullable. GDELT `seendate` is index time and is used as a lookback fallback. Records with neither date can be retained with an unknown publication date.
+
+## Planned data flow
+
+1. Source adapters in `collectors/` fetch results from permitted free RSS feeds and the GDELT DOC API. Preserve article URLs and source metadata during normalization.
+2. Functions in `services/` filter coverage by company, deduplicate articles, and run `ProsusAI/finbert` locally through Transformers and PyTorch. Persist articles and predictions in SQLite so aggregate results can be reconstructed.
+3. Aggregate predictions across company, date, and source. Retain article-level evidence and distinguish opposing sentiment from conflicting factual claims.
+4. The open-source LangGraph library coordinates retrieval, scoring, and synthesis in `agents/`. Branch on evidence coverage or disagreement and cap retries and follow-up searches. [LangGraph MIT license](https://github.com/langchain-ai/langgraph/blob/main/LICENSE)
+5. Ollama serves a local model on loopback and generates reports from evidence supplied by the workflow. Validate references against the retrieved articles before exposing the report and source links through the API.
+6. A Next.js dashboard consumes the API and presents sentiment history, source coverage, and cited reports. Evaluate labeled sentiment predictions and inspect report claims for citation validity and evidentiary support.
+
+## Phase 3 local sentiment
+
+`services/finbert.py` resolves the configured immutable commit to an existing cache snapshot, then initializes `AutoTokenizer` and `AutoModelForSequenceClassification` under a process lock. The snapshot defaults to `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`. Loading uses safetensors, CPU, and `trust_remote_code=False`. Evaluation mode and `torch.inference_mode()` are applied. Batches default to 8 with padding and truncation at 128 tokens. Softmax probabilities are mapped by `id2label`. The score is `P(positive) − P(negative)` and confidence is the maximum probability. The latter is a model output and does not establish correctness. [ProsusAI model card](https://huggingface.co/ProsusAI/finbert)
+
+The sentiment service accepts eligible nonempty `sentiment_text` and excludes EDGAR at the input boundary. SQLite adds a `sentiment_predictions` table with a foreign key to the article and a key consisting of document ID, model name, revision and SHA-256 of the exact input. Reads match the current text, model and token limit. A normal rerun reuses a current score. A forced successful rerun updates it, and a failed attempt preserves a current successful score. A write transaction rechecks the article's current text before persisting. Context-only, unscored, failed, and scored documents are distinct. A scored document can have the `neutral` label.
+
+`POST /api/analyze/{ticker}` runs in FastAPI's worker thread pool without starting external collection. `GET /api/sentiment/{ticker}` returns statistics and `GET /api/sentiment/{ticker}/documents` exposes individual statuses, predictions and source attribution. Date filters use known UTC publication dates and exclude unknown ones when a bound is supplied. Global metrics count each unique scored article once, while source groups count it once in each distinct provenance channel. Publisher groups use the representative publisher. Coverage divides scored documents by eligible documents when the latter count is nonzero. Zero scored documents produce `insufficient_data` and null sentiment, confidence and label percentages. The threshold of ten scores is a configurable presentation heuristic.
+
+## Models and hardware
+
+| Model | Planned use | License and package size |
+| --- | --- | --- |
+| `ProsusAI/finbert` | Default local classifier for positive, neutral, and negative sentiment in English financial text | Weights are CC BY-NC-SA 4.0. Attribute the weights and apply ShareAlike when distributing adaptations. The separate Prosus code repository uses Apache 2.0. The published safetensors file is 438 MB. [Model card](https://huggingface.co/ProsusAI/finbert#model-weights-license) · [Model files](https://huggingface.co/ProsusAI/finbert/tree/main) · [Code license](https://github.com/ProsusAI/finBERT/blob/master/LICENSE) |
+| `qwen3:4b-instruct` | Initial local synthesis model | Apache 2.0. Ollama lists the quantized package at 2.5 GB. [Ollama model entry](https://ollama.com/library/qwen3:4b-instruct) |
+| `qwen3:1.7b` | Optional smaller local synthesis model | Apache 2.0. Ollama lists the quantized package at 1.4 GB. [Ollama model entry](https://ollama.com/library/qwen3:1.7b) |
+
+Plan for CPU-only inference on the Windows development machine, with GPU acceleration optional. Use 16 GB of system RAM as a planning target for concurrent services. Reserve several additional gigabytes beyond the model downloads for dependencies, caches, and data. Model download size is distinct from runtime memory use. Prompt length and concurrency affect memory and latency. The RAM target is unbenchmarked and should be checked during model integration. On memory-constrained hardware, use shorter prompts and the smaller Ollama model, then measure latency and citation quality separately.
+
+## Local model configuration and telemetry
+
+In the synthesis phase, add `MARKETPULSE_OLLAMA_MODEL` with default `qwen3:4b-instruct`, and `MARKETPULSE_OLLAMA_BASE_URL` with default `http://127.0.0.1:11434`. Keep inference on loopback and set `OLLAMA_NO_CLOUD=1` in the Ollama process environment. FinBERT uses its pinned local cache snapshot and disables Hugging Face telemetry. [Ollama local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+
+Use local logs and no LangSmith credentials. Set `LANGSMITH_TRACING=false` for workflow runs, `HF_HUB_DISABLE_TELEMETRY=1` for model setup and inference, and `NEXT_TELEMETRY_DISABLED=1` for dashboard commands when those components are introduced. Disable any other optional external telemetry the selected dependencies expose. [LangSmith tracing settings](https://docs.langchain.com/langsmith/trace-without-env-vars) · [Hugging Face telemetry settings](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfhubdisabletelemetry) · [Next.js telemetry](https://nextjs.org/telemetry)
+
+## Public sources and failure handling
+
+| Source | Endpoint and access decision |
+| --- | --- |
+| Google News RSS | `https://news.google.com/rss/search`. The diagnostic response was HTTP 200 RSS 2.0, but its notice restricts the feed to personal feed readers and the site's automated-access rules disallow this path. The adapter returns `disabled` and its parser is tested with fixtures. [Google terms](https://policies.google.com/terms) · [Robots rules](https://news.google.com/robots.txt) |
+| Yahoo Finance RSS | `https://feeds.finance.yahoo.com/rss/2.0/headline`. The feed host's robots file disallows automated access and Yahoo terms restrict automation without prior permission. The adapter returns `disabled` without requesting the feed. Its parser is tested with fixtures. [Yahoo terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html?.intl=us&.lang=en-US) · [Robots rules](https://feeds.finance.yahoo.com/robots.txt) |
+| GDELT DOC 2.0 API | `https://api.gdeltproject.org/api/v2/doc/doc` using `mode=artlist`, `format=json`, and `sourcelang:english`. Returns indexed article titles, publisher domains, links, and first-seen times. Cite GDELT and preserve the original publisher links. HTTP 429 can occur despite local pacing. [DOC API documentation](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) · [GDELT data terms](https://www.gdeltproject.org/about.html) |
+| SEC EDGAR Submissions API | `https://data.sec.gov/submissions/CIK{cik}.json`. Free documented alternative for issuer disclosures. Uses `filings.recent`, selects current, quarterly, and annual reports, and links to each official filing index. Titles are labels derived from the filer, form, and accession. Acceptance timestamps are reported from SEC metadata. [API documentation](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [Fair access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) |
+
+- Respect documented rate limits, honor `Retry-After` when supplied, and bound timeouts and retries. Keep source coverage visible by recording source-specific failures and timestamps.
+- Continue with available evidence on partial failure. Label previously collected data with its collection time. When evidence is unavailable or insufficient, return that status and omit unsupported findings. Never fabricate articles, scores, or citations.
+- If Ollama is unreachable, times out, or lacks the configured model, keep collected data and sentiment results available. Return an actionable synthesis-unavailable status without generating a substitute report or calling another service.
+- Source coverage can vary across companies, periods, languages, and publishers. FinBERT measures sentiment in English text, and Qwen reports require citation validation against the original evidence.

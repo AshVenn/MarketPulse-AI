@@ -1,0 +1,56 @@
+{
+  "kind": "historical_live_collection_snapshot",
+  "exported_at": "2026-12-03T15:23:54.169903+00:00",
+  "purpose": "Offline demonstration metadata from the December 3, 2026 live check.",
+  "sources": {
+    "gdelt": {
+      "attribution": "The GDELT Project",
+      "website": "https://www.gdeltproject.org/"
+    },
+    "sec_edgar": {
+      "attribution": "U.S. Securities and Exchange Commission EDGAR",
+      "website": "https://www.sec.gov/search-filings"
+    }
+  },
+  "documents": [
+    {
+      "id": "495a3895a9d04f57ae28e7011a4c6761eb746cdd4d1aaeaea0af877512cac10b",
+      "ticker": "NVDA",
+      "company": "NVIDIA",
+      "title": "US DOJ sends subpoenas to Nvidia for help in chip smuggling probes , source says",
+      "url": "https://www.asiaone.com/world/us-doj-sends-subpoenas-nvidia-help-chip-smuggling-probes-source-says",
+      "canonical_url": "https://www.asiaone.com/world/us-doj-sends-subpoenas-nvidia-help-chip-smuggling-probes-source-says",
+      "source": "gdelt",
+      "publisher": "asiaone.com",
+      "published_at": null,
+      "source_seen_at": "2026-12-03T03:30:00Z",
+      "collected_at": "2026-12-03T15:22:45.214336Z"
+    },
+    {
+      "id": "b7ab636d81eb2b3fcbf7feaa346a5aa6eb9e67474c13f7a9a1599063ee5ac595",
+      "ticker": "NVDA",
+      "company": "NVIDIA",
+      "title": "NVIDIA (NVDA) — SEC Form 8-K (0001045810-26-000090)",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/0001045810-26-000090-index.htm",
+      "canonical_url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/0001045810-26-000090-index.htm",
+      "source": "sec_edgar",
+      "publisher": "NVIDIA CORP",
+      "published_at": "2026-11-23T13:57:54Z",
+      "source_seen_at": null,
+      "collected_at": "2026-12-03T15:22:45.214336Z"
+    },
+    {
+      "id": "53c3dafb9dce9f5b5d6d4873ce6732c4fb6ee6c0b2f98d2a883a327c7a4f230c",
+      "ticker": "AAPL",
+      "company": "Apple",
+      "title": "Apple (AAPL) — SEC Form 8-K (0001140361-26-042798)",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000114036126042798/0001140361-26-042798-index.htm",
+      "canonical_url": "https://www.sec.gov/Archives/edgar/data/320193/000114036126042798/0001140361-26-042798-index.htm",
+      "source": "sec_edgar",
+      "publisher": "Apple Inc.",
+      "published_at": "2026-11-09T21:30:40Z",
+      "source_seen_at": null,
+      "collected_at": "2026-12-03T15:23:15.894875Z"
+    }
+  ]
+}

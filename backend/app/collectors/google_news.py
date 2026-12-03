@@ -6,6 +6,7 @@ from .rss import disabled_source, parse_rss
 
 class GoogleNewsCollector:
     source = NewsSource.GOOGLE_NEWS
+    enabled = False
     endpoint = "https://news.google.com/rss/search"
 
     def parse(self, payload: bytes, limit: int) -> CollectorResult:

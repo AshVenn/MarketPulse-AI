@@ -1,1 +1,1 @@
-"""Workflow orchestration for a later phase."""
+"""Local LangGraph orchestration for MarketPulse AI."""

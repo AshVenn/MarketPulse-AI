@@ -60,6 +60,8 @@ class SourceReport(BaseModel):
     retrieved: int = 0
     malformed: int = 0
     error: str | None = None
+    http_status: int | None = None
+    retry_after_seconds: float | None = None
 
 
 class CollectionStats(BaseModel):

@@ -35,7 +35,7 @@ SQLite initializes `articles` and `article_observations` at startup. Each write 
 1. Source adapters in `collectors/` fetch results from permitted free RSS feeds and the GDELT DOC API. Preserve article URLs and source metadata during normalization.
 2. Functions in `services/` filter coverage by company, deduplicate articles, and run `ProsusAI/finbert` locally through Transformers and PyTorch. Persist articles and predictions in SQLite so aggregate results can be reconstructed.
 3. Aggregate predictions across company, date, and source. Retain article-level evidence and distinguish opposing sentiment from conflicting factual claims.
-4. The open-source LangGraph library coordinates retrieval, scoring, and synthesis in `agents/`. Branch on evidence coverage or disagreement and cap retries and follow-up searches. [LangGraph MIT license](https://github.com/langchain-ai/langgraph/blob/main/LICENSE)
+4. The open-source LangGraph library coordinates retrieval, scoring, aggregation, and preparation of structured evidence in `agents/`. The workflow branches on coverage and source availability. [LangGraph MIT license](https://github.com/langchain-ai/langgraph/blob/main/LICENSE)
 5. Ollama serves a local model on loopback and generates reports from evidence supplied by the workflow. Validate references against the retrieved articles before exposing the report and source links through the API.
 6. A Next.js dashboard consumes the API and presents sentiment history, source coverage, and cited reports. Evaluate labeled sentiment predictions and inspect report claims for citation validity and evidentiary support.
 
@@ -46,6 +46,24 @@ SQLite initializes `articles` and `article_observations` at startup. Each write 
 The sentiment service accepts eligible nonempty `sentiment_text` and excludes EDGAR at the input boundary. SQLite adds a `sentiment_predictions` table with a foreign key to the article and a key consisting of document ID, model name, revision and SHA-256 of the exact input. Reads match the current text, model and token limit. A normal rerun reuses a current score. A forced successful rerun updates it, and a failed attempt preserves a current successful score. A write transaction rechecks the article's current text before persisting. Context-only, unscored, failed, and scored documents are distinct. A scored document can have the `neutral` label.
 
 `POST /api/analyze/{ticker}` runs in FastAPI's worker thread pool without starting external collection. `GET /api/sentiment/{ticker}` returns statistics and `GET /api/sentiment/{ticker}/documents` exposes individual statuses, predictions and source attribution. Date filters use known UTC publication dates and exclude unknown ones when a bound is supplied. Global metrics count each unique scored article once, while source groups count it once in each distinct provenance channel. Publisher groups use the representative publisher. Coverage divides scored documents by eligible documents when the latter count is nonzero. Zero scored documents produce `insufficient_data` and null sentiment, confidence and label percentages. The threshold of ten scores is a configurable presentation heuristic.
+
+## Phase 4 adaptive rule-based workflow
+
+`agents/workflow.py` compiles a LangGraph `StateGraph` 1.2.25. Its `TypedDict` holds the request and evidence period, run identifier, coverage counts, attempted document IDs, round reports and source failures, current aggregate and evidence quality, bounded citation records, warnings, trace and final status. Runtime services enter through the graph context. The graph keeps article records transient and saves a compact completed response. [Compiled graph export](agent-workflow.md)
+
+| Node | Role and routing |
+| --- | --- |
+| `inspect_data` | Apply the lookback using publication, first-seen, or collection time. Prefer eligible recent records within the request cap. Reuse predictions whose text, revision, and token limit match. In automatic mode, collect once if eligible coverage falls below `min(minimum_sample, max_documents)` or refresh was requested. If collection is unnecessary and current scores meet that target, aggregate the cache. Score missing predictions when the target remains unmet. |
+| `collect` | Query only enabled sources through the existing collection service, then inspect storage again. |
+| `analyze_sentiment` | Use the existing FinBERT scorer for in-scope eligible records lacking a current prediction. Track attempted IDs to avoid rescoring within one run. A missing model leaves available scores usable. |
+| `aggregate` | Reuse Phase 3 statistics. Keep citation metadata for scored headlines and up to three distinct context records. |
+| `assess_evidence` | Inspect label disagreement, sample size, dated coverage, publisher counts, source availability and failures. When a successful first GDELT round left coverage below target, allow one recency-ranked follow-up. Otherwise prepare the final evidence. |
+| `collect_follow_up` | Query only GDELT with the same company terms and period ranked by recency, then inspect again. |
+| `prepare_evidence` | Package the aggregate, citations and limitations. Mark the run `insufficient_data` below the configured sample threshold, `partial` when coverage meets that threshold but an operational issue occurred, and `completed` otherwise. |
+
+Cached-only mode makes zero collection requests. Automatic runs have a two-round ceiling and a LangGraph recursion limit of 20. HTTP pacing, timeouts, and transient retry budgets remain in the source clients. HTTP 429 ends the agent's current source attempt immediately, applies the cooldown or `Retry-After`, and suppresses any GDELT follow-up in that run. The SEC channel supplies contextual metadata. Source diversity and opposing labels describe the evidence sample and do not establish reliability or factual contradiction.
+
+The API awaits the graph in the request. HTTP collectors are async, and synchronous SQLite and CPU nodes execute through worker threads. `agent_runs` stores a UUID, ticker, start time, request, aggregate, short evidence records, warnings and timed node traces in a single local SQLite transaction. Trace entries include node timing, decision, reason, counts and errors. `GET /api/agent/runs/{run_id}` retrieves the full snapshot. `GET /api/agent/runs` returns paginated headers with an optional ticker filter. LangSmith tracing is explicitly disabled during execution.
 
 ## Models and hardware
 

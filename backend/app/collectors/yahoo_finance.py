@@ -6,6 +6,7 @@ from .rss import disabled_source, parse_rss
 
 class YahooFinanceCollector:
     source = NewsSource.YAHOO_FINANCE
+    enabled = False
     endpoint = "https://feeds.finance.yahoo.com/rss/2.0/headline"
 
     def parse(self, payload: bytes, limit: int) -> CollectorResult:

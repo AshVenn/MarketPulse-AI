@@ -48,7 +48,8 @@ async def collect_source(
         return await collector.collect(company, options)
     except SourceError as exc:
         logger.warning("%s collection failed for %s: %s", collector.source, company.ticker, exc)
-        error = str(exc)
+        return CollectorResult(SourceReport(source=collector.source, status="error", error=str(exc),
+                                            http_status=exc.http_status, retry_after_seconds=exc.retry_after_seconds))
     except Exception:
         logger.exception("Unexpected %s collector error for %s", collector.source, company.ticker)
         error = "Source could not be processed"
@@ -60,10 +61,17 @@ class CollectionService:
         self._database = database
         self._collectors = collectors
 
-    async def collect(self, company: Company, options: CollectionOptions) -> CollectionResponse:
+    def enabled_sources(self, company: Company) -> list[NewsSource]:
+        return [collector.source for collector in self._collectors if collector.enabled
+                and (collector.source != NewsSource.SEC_EDGAR or company.sec_cik is not None)]
+
+    async def collect(
+        self, company: Company, options: CollectionOptions, *, sources: Sequence[NewsSource] | None = None,
+    ) -> CollectionResponse:
         start = perf_counter()
         batches = await asyncio.gather(*(
             collect_source(collector, company, options) for collector in self._collectors
+            if sources is None or (collector.enabled and collector.source in sources)
         ))
         collected_at = datetime.now(UTC)
         relevant = []

@@ -6,7 +6,7 @@ MarketPulse AI is a project to turn financial news into company-level sentiment 
 
 ## Zero-cost academic project
 
-The non-commercial MVP has a $0 budget. The API, dashboard, LangGraph workflows, SQLite storage, and model inference are designed to run locally without subscriptions, commercial LLM API keys, cloud services, or trial credits. External tracing and optional telemetry are disabled in the planned runtime. New article collection uses free public RSS feeds and APIs and requires internet access.
+The non-commercial MVP has a $0 budget. The API, LangGraph workflow, SQLite storage, and model inference run locally without subscriptions, commercial LLM API keys, cloud services, or trial credits. The workflow keeps its trace in SQLite. New article collection uses free public RSS feeds and APIs and requires internet access.
 
 `ProsusAI/finbert` runs locally on CPU for English financial sentiment. Ollama and Qwen3 are planned for report synthesis. [Model licenses, hardware, and source terms](docs/ARCHITECTURE.md#models-and-hardware)
 
@@ -92,6 +92,23 @@ Invoke-RestMethod "$base/api/sentiment/MSFT/documents?status=scored&limit=10"
 `POST /api/analyze/{ticker}?force=true` recomputes eligible records. Each analysis uses stored `sentiment_text` and never starts collection. All three routes accept inclusive `date_from` and `date_to` publication dates. Date filters exclude records with unknown publication dates. The documents route also accepts `source`, `status`, `label`, `limit`, and `offset`. `P(positive) − P(negative)` gives the sentiment score, and the highest class probability gives the model confidence.
 
 The [French results](docs/rapport/RESULTATS_EXPERIMENTAUX.md) describe the real and synthetic experiments. The [capture index](docs/rapport/INDEX_CAPTURES.md) documents the exact database and commands for reproduction.
+
+## Run the adaptive workflow
+
+LangGraph `1.2.25` coordinates the existing collectors and FinBERT through explicit rules. Runs default to `cached_only` and can score eligible stored text on CPU when predictions are missing. `automatic` permits collection when coverage is low. `refresh=true` requests one initial collection round in automatic mode while reusing valid predictions. At most two rounds can occur. The second queries GDELT by recency only after a successful initial GDELT response and insufficient eligible coverage. A rate limit stops that source for the run and preserves its cooldown across requests.
+
+```powershell
+$base = 'http://127.0.0.1:8000'
+$run = Invoke-RestMethod -Method Post "$base/api/agent/run/MSFT?collection_mode=cached_only&lookback_days=45&max_documents=25"
+$run.evidence_quality
+$run.trace | Format-Table node,decision,reason -Wrap
+Invoke-RestMethod "$base/api/agent/runs/$($run.run_id)"
+Invoke-RestMethod "$base/api/agent/runs?ticker=MSFT&limit=10&offset=0"
+```
+
+`lookback_days` accepts 1–90 days and `max_documents` accepts 1–50. The window uses publication time when known, then source observation time, then collection time. The limit caps the selected analysis sample and the number of candidates requested from each source per round. The response includes per-round source results, evidence quality, scored headlines, up to three context citations, and the persisted execution trace. The minimum sample uses `MARKETPULSE_SENTIMENT_MIN_SAMPLE`, which defaults to 10. An insufficient sample keeps any real scores and sets `status` to `insufficient_data`. When zero records score, sentiment is null.
+
+Regenerate [the compiled Mermaid diagram](docs/agent-workflow.md) using `.\.venv\Scripts\python.exe -m backend.export_agent_graph`. Open it in VS Code's Markdown preview with `Ctrl+Shift+V`. The [capture index](docs/rapport/INDEX_CAPTURES.md#phase-4--orchestration-agentique) provides the Phase 4 database and reproduction commands. [VS Code Mermaid preview](https://code.visualstudio.com/docs/languages/markdown#_mermaid-diagram-rendering)
 
 ## Run tests
 

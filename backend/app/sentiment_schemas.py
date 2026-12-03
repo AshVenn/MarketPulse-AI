@@ -88,12 +88,15 @@ class AnalysisFailure(BaseModel):
     error: str
 
 
-class AnalysisResponse(BaseModel):
+class ScoringResult(BaseModel):
     predictions: list[SentimentPrediction]
     skipped_cached: int
     skipped_context_only: int
     skipped_changed: int
     failures: list[AnalysisFailure]
+
+
+class AnalysisResponse(ScoringResult):
     summary: SentimentSummary
 
 

@@ -61,3 +61,20 @@ Un processus Python neuf a exécuté la mesure. Le débit inclut la tokenisation
 ```powershell
 .\.venv\Scripts\python.exe -m backend.verify_finbert benchmark
 ```
+
+## Phase 4 · Exécution réelle du graphe depuis le cache
+
+Deux requêtes HTTP ont exécuté LangGraph `1.2.25` sur `data/phase4-verification/agent.sqlite3`, une copie de la base de la phase 3. Les requêtes utilisaient `cached_only`, 45 jours et un maximum de 25 documents. Les prédictions Microsoft sont celles calculées par FinBERT local lors de la phase 3. Aucun appel aux sources externes et aucune nouvelle inférence n'ont été exécutés pendant ces deux essais.
+
+| Société | Stock dans la fenêtre | Admissibles | Classés | Éditeurs des titres classés | Tours de collecte | Citations | Résultat |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| MSFT | 13 | 5 | 5 | 2 | 0 | 8 | `insufficient_data` avec score moyen de −0,531804 |
+| TSLA | 0 | 0 | 0 | 0 | 0 | 0 | `insufficient_data` avec score `null` |
+
+Les deux réponses HTTP 200 ont parcouru `inspect_data → aggregate → assess_evidence → prepare_evidence`. Pour Microsoft, l'inspection a retenu cinq prédictions valides. L'agrégation a retrouvé trois étiquettes négatives, deux neutres et une couverture de 100 % des textes admissibles. L'évaluation a clôturé le chemin en mode cache seul. Les cinq titres datés par leur observation GDELT ont une date de publication inconnue. Les avertissements signalent le seuil de dix titres classés et l'absence de dates de publication. Le paquet contient cinq titres classés et trois citations de contexte. Pour Tesla, l'inspection a constaté l'absence de texte admissible et le paquet est vide.
+
+Le résultat Microsoft `2386bfba-dab9-4b14-8fda-e876f1aa71ad` a été relu à l'identique depuis l'API. Un exemple de preuve est le document `0364349988e94f9f33777d85a31e67c5469f9c3a1c37ace95ac4306fccb10fd2`, classé négatif avec un score de −0,858900 et une confiance de 0,879434. [Titre indexé par GDELT, publié par The Motley Fool](https://www.fool.com/investing/2026/11/26/tech-stock-sell-off-down-13-is-microsoft-a-buy-now/)
+
+Les deux exécutions ont été persistées. L'API a relu leurs traces et filtré l'historique par ticker. La base contenait toujours 23 articles, 24 observations et les cinq mêmes prédictions avec leurs hachages et horodatages d'origine. L'intégrité SQLite a renvoyé `ok` et la vérification des clés étrangères n'a signalé aucune violation.
+
+Les 49 tests automatisés ont réussi en 11,05 s, dont les 41 tests de référence. Les essais contrôlés ont simulé séparément les réponses amont pour vérifier le succès de la collecte, l'échec partiel, le maintien du délai HTTP 429, la seconde recherche par récence et l'arrêt après deux tours. La vérification réelle de cette phase porte sur les chemins en mode cache seul.

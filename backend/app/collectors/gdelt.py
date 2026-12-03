@@ -8,6 +8,7 @@ from .base import CollectionOptions, CollectorResult, RawArticle, SourceError, S
 
 class GdeltCollector:
     source = NewsSource.GDELT
+    enabled = True
     endpoint = "https://api.gdeltproject.org/api/v2/doc/doc"
 
     def __init__(self, http: SourceHttpClient) -> None:
@@ -22,8 +23,8 @@ class GdeltCollector:
             "format": "json",
             "timespan": f"{options.lookback_days}d",
             "maxrecords": str(options.limit),
-            "sort": "hybridrel",
-        }, "application/json")
+            "sort": options.gdelt_sort,
+        }, "application/json", stop_on_rate_limit=options.stop_on_rate_limit)
         try:
             data = response.json()
         except ValueError as exc:

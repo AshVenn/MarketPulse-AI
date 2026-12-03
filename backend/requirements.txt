@@ -11,4 +11,5 @@ torch==2.15.0+cpu
 transformers==5.25.1
 safetensors==0.8.0
 huggingface-hub==2.5.0
+langgraph==1.2.25
 

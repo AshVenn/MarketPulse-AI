@@ -8,7 +8,7 @@ from sqlalchemy import Engine
 from ..sentiment_repository import analysis_text, read_analysis, save_analysis
 from ..sentiment_schemas import (
     AnalysisFailure, AnalysisResponse, LabelCounts, LabelPercentages, SentimentDocument,
-    SentimentMetrics, SentimentPrediction, SentimentSummary,
+    ScoringResult, SentimentMetrics, SentimentPrediction, SentimentSummary,
 )
 from .finbert import MODEL_NAME, FinBERT, ModelUnavailable
 
@@ -79,9 +79,13 @@ class SentimentService:
         return summarize(ticker, self.records(ticker, date_from, date_to), self.model.revision, self.min_sample)
 
     def analyze(self, ticker: str, date_from: date | None, date_to: date | None, force: bool) -> AnalysisResponse:
+        result = self.score_records(ticker, self.records(ticker, date_from, date_to), force=force)
+        return AnalysisResponse(**result.model_dump(), summary=self.summary(ticker, date_from, date_to))
+
+    def score_records(self, ticker: str, records: list[SentimentDocument], *, force: bool = False) -> ScoringResult:
         inputs = {}
         skipped_cached = skipped_context_only = 0
-        for record in self.records(ticker, date_from, date_to):
+        for record in records:
             text = analysis_text(record.document)
             if text is None:
                 skipped_context_only += 1
@@ -110,8 +114,7 @@ class SentimentService:
         predictions, failures, changed, raced = save_analysis(
             self.engine, inputs, outcomes, self.model.revision, self.model.max_tokens, datetime.now(UTC), force,
         )
-        return AnalysisResponse(
+        return ScoringResult(
             predictions=predictions, failures=failures, skipped_cached=skipped_cached + raced,
             skipped_context_only=skipped_context_only, skipped_changed=changed,
-            summary=self.summary(ticker, date_from, date_to),
         )

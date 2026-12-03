@@ -9,6 +9,7 @@ FORMS = {"8-K", "8-K/A", "10-Q", "10-Q/A", "10-K", "10-K/A", "6-K", "6-K/A", "20
 
 class SecEdgarCollector:
     source = NewsSource.SEC_EDGAR
+    enabled = True
     endpoint = "https://data.sec.gov/submissions"
 
     def __init__(self, http: SourceHttpClient) -> None:
@@ -17,7 +18,8 @@ class SecEdgarCollector:
     async def collect(self, company: Company, options: CollectionOptions) -> CollectorResult:
         if company.sec_cik is None:
             return CollectorResult(SourceReport(source=self.source, status="disabled", error="Company has no SEC CIK"))
-        response = await self._http.get(f"{self.endpoint}/CIK{company.sec_cik}.json", {}, "application/json")
+        response = await self._http.get(f"{self.endpoint}/CIK{company.sec_cik}.json", {}, "application/json",
+                                        stop_on_rate_limit=options.stop_on_rate_limit)
         try:
             data = response.json()
         except ValueError as exc:

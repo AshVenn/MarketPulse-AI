@@ -5,6 +5,8 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .agents.workflow import AgentWorkflow
+from .api.agent import router as agent_router
 from .api.health import router as health_router
 from .api.news import router as news_router
 from .api.sentiment import router as sentiment_router
@@ -52,6 +54,7 @@ def create_app(
     app = FastAPI(title="MarketPulse AI", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.companies = CompanyRegistry(settings.companies)
+    app.state.agent = AgentWorkflow()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -61,6 +64,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(news_router)
     app.include_router(sentiment_router)
+    app.include_router(agent_router)
     return app
 
 

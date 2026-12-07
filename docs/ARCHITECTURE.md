@@ -30,14 +30,14 @@ The service cleans HTML and normalizes Unicode and whitespace. It removes known 
 
 SQLite initializes `articles` and `article_observations` at startup. Each write transaction reserves the SQLite writer before checking for duplicate evidence. The initial ID is a SHA-256 hash of ticker and canonical URL. The representative can favor a direct or better-dated observation without changing its ID. A later observation that links two existing groups consolidates evidence under one existing ID. Stored source filters match any observation. The API exposes plain-text metadata and citations. Publication dates remain nullable. GDELT `seendate` is index time and is used as a lookback fallback. Records with neither date can be retained with an unknown publication date.
 
-## Planned data flow
+## Application data flow
 
-1. Source adapters in `collectors/` fetch results from permitted free RSS feeds and the GDELT DOC API. Preserve article URLs and source metadata during normalization.
+1. Enabled source adapters in `collectors/` fetch GDELT titles and SEC EDGAR metadata. Preserve source URLs and provenance during normalization.
 2. Functions in `services/` filter coverage by company, deduplicate articles, and run `ProsusAI/finbert` locally through Transformers and PyTorch. Persist articles and predictions in SQLite so aggregate results can be reconstructed.
 3. Aggregate predictions across company, date, and source. Retain article-level evidence and distinguish opposing sentiment from conflicting factual claims.
 4. The open-source LangGraph library coordinates retrieval, scoring, aggregation, and preparation of structured evidence in `agents/`. The workflow branches on coverage and source availability. [LangGraph MIT license](https://github.com/langchain-ai/langgraph/blob/main/LICENSE)
 5. Ollama serves Qwen3 on loopback. The optional report branch uses evidence from a saved run and resolves validated citation IDs to stored URLs.
-6. A Next.js dashboard consumes the API and presents sentiment history, source coverage, and cited reports. Evaluate labeled sentiment predictions and inspect report claims for citation validity and evidentiary support.
+6. A local Next.js dashboard consumes the API and presents stored sentiment, source coverage, workflow history, and cited reports. The scientific evaluation will measure labels and claim support separately.
 
 ## Phase 3 local sentiment
 
@@ -48,6 +48,8 @@ The sentiment service accepts eligible nonempty `sentiment_text` and excludes ED
 `POST /api/analyze/{ticker}` runs in FastAPI's worker thread pool without starting external collection. `GET /api/sentiment/{ticker}` returns statistics and `GET /api/sentiment/{ticker}/documents` exposes individual statuses, predictions and source attribution. Date filters use known UTC publication dates and exclude unknown ones when a bound is supplied. Global metrics count each unique scored article once, while source groups count it once in each distinct provenance channel. Publisher groups use the representative publisher. Coverage divides scored documents by eligible documents when the latter count is nonzero. Zero scored documents produce `insufficient_data` and null sentiment, confidence and label percentages. The threshold of ten scores is a configurable presentation heuristic.
 
 ## Phase 4 adaptive rule-based workflow
+
+The final report figure shows the full compiled workflow, including the optional synthesis and saved-run entry paths added in Phase 5. [Final LangGraph figure](rapport/captures/04_orchestration_agentique/08b_graphe_langgraph_current.png)
 
 `agents/workflow.py` compiles a LangGraph `StateGraph` 1.2.25. Its `TypedDict` holds the request and evidence period, run identifier, coverage counts, attempted document IDs, round reports and source failures, current aggregate and evidence quality, bounded citation records, warnings, trace and final status. Runtime services enter through the graph context. The graph keeps article records transient and saves a compact completed response. [Compiled graph export](agent-workflow.md)
 
@@ -79,7 +81,7 @@ Plan for CPU-only inference on the Windows development machine, with GPU acceler
 
 `MARKETPULSE_OLLAMA_MODEL` defaults to `qwen3:4b-instruct`, and `MARKETPULSE_OLLAMA_BASE_URL` defaults to `http://127.0.0.1:11434`. The HTTP client accepts a loopback base URL and uses an installed model. Set `OLLAMA_NO_CLOUD=1` in the Ollama process environment. FinBERT uses its pinned local cache snapshot and disables Hugging Face telemetry. [Ollama local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
-Use local logs and no LangSmith credentials. Set `LANGSMITH_TRACING=false` for workflow runs, `HF_HUB_DISABLE_TELEMETRY=1` for model setup and inference, and `NEXT_TELEMETRY_DISABLED=1` for dashboard commands when those components are introduced. Disable any other optional external telemetry the selected dependencies expose. [LangSmith tracing settings](https://docs.langchain.com/langsmith/trace-without-env-vars) · [Hugging Face telemetry settings](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfhubdisabletelemetry) · [Next.js telemetry](https://nextjs.org/telemetry)
+Use local logs and no LangSmith credentials. Set `LANGSMITH_TRACING=false` for workflow runs, `HF_HUB_DISABLE_TELEMETRY=1` for model setup and inference, and `NEXT_TELEMETRY_DISABLED=1` for dashboard commands. Disable any other optional external telemetry the selected dependencies expose. [LangSmith tracing settings](https://docs.langchain.com/langsmith/trace-without-env-vars) · [Hugging Face telemetry settings](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfhubdisabletelemetry) · [Next.js telemetry](https://nextjs.org/telemetry)
 
 ## Phase 5 local report synthesis
 
@@ -89,7 +91,35 @@ The compiled graph can enter synthesis from a historical run or after persisting
 
 The system message defines the task and the user message contains untrusted evidence JSON. A conservative byte budget preserves limitations and reserves space for repair and generation. Evidence IDs map to the specific documents supplied to the model. Validation rejects malformed or truncated drafts, unknown IDs, inconsistent citation lists, URLs, and generated numeric prose. Python attaches original evidence limitations, exact aggregate statistics, and citation URLs. These controls verify structure and reference identity. Assessing whether a claim is supported by a title requires human review.
 
-`reports` stores a SQLite result snapshot and references `agent_runs.run_id`. The reuse key includes the prompt, model digest, and generation settings. A forced request adds a new report. Ollama failures are returned as synthesis status while the original run, aggregate, and documents remain readable.
+`reports` stores a SQLite result snapshot and references `agent_runs.run_id`. Reuse includes the run, language, prompt evidence, model digest, and generation settings. Existing explicit French requests preserve compatible Phase 5 cache keys. A forced request adds a new report. Ollama failures return a synthesis status while the original run, aggregate, and documents remain readable.
+
+## Phase 6 dashboard and English synthesis
+
+Next.js serves a local App Router application. Native Fetch requests use `NEXT_PUBLIC_API_URL`. FastAPI restricts CORS to the configured origins, which default to `localhost:3000` and `127.0.0.1:3000`. The dashboard formats actual API values. Null scores and publication dates remain missing, and unknown publication dates never produce a time-series point.
+
+| Page | API reads and actions |
+| --- | --- |
+| Overview | Company registry, saved agent history and evidence, latest validated English report, and stored sentiment when no saved run is available. |
+| Market News | Paginated `/api/sentiment/{ticker}/documents`, with server filters for source, status and label. Search applies to the returned page. |
+| AI Agent | Agent history and run detail, report summaries filtered by run, and `/api/agent/run/{ticker}` for actual workflow execution. |
+| Intelligence Reports | Filtered report history, report detail, agent history, and `/api/reports/generate/{run_id}?language=en`. |
+| Architecture | Frontend explanation of the actual components, with a link to the backend's OpenAPI interface. |
+
+English is the default for new reports. The English prompt receives screened headlines, labels and evidence conditions. The backend reserves exact numbers and dates for the report's verified fields. Ollama's English JSON schema limits citation identifiers to the supplied evidence and Python checks them again. Report history can filter by language, validation flag, or run ID without changing stored rows. The application retains an explicit French API option and identifies historical French output in report history.
+
+## Phase 6.1 frontend presentation layer
+
+`components/providers.tsx` initializes `next-themes` and Motion's reduced-motion policy. Semantic CSS variables in `app/globals.css` define both palettes, including Radix surfaces, chart colors and warning colors. The sidebar uses shadcn's desktop icon rail and mobile Sheet. The application keeps the existing FastAPI client and company selection paths.
+
+`components/loading.tsx` maps skeletons to the route and current data request. An operation timer reports elapsed wall time while submission is disabled. Agent timelines are recorded results and expand to show backend counts and timestamps. Report evidence dialogs join selected citations to the saved run by document ID when a prediction is available. The print layout retains citations and limitations.
+
+The architecture route uses nine ordered chapters and an IntersectionObserver to set the active stage. The SVG map presents the chapter sequence and shared SQLite access. The LangGraph chapter shows a separately labeled recorded cached trace and a possible automatic branch. The route makes read-only requests for the designated historical run and report. Diagram packets are educational illustrations. The layout removes sticky positioning on small screens and disables decorative travel with reduced motion.
+
+### MarketPulse AI brand assets
+
+`frontend/public/brand/` contains lossless WebP derivatives of the supplied light and dark wordmarks and symbols. The variants are named for the application theme. `components/brand.tsx` renders fixed-size, decorative marks with accessible names supplied by the surrounding controls. The existing theme class selects both the image and palette. Expanded and mobile navigation show the wordmark. The compact rail, report header, and processing states use the symbol. The architecture introduction incorporates the symbol into its educational flow illustration.
+
+The sampled anchors are navy `#061325`, blue `#146AF2`, cyan `#00C5EE`, and white `#FFFFFF`. `frontend/app/globals.css` applies contrast-adjusted blue actions, cyan system accents, and navy-derived surfaces in both themes. Financial sentiment retains green, red, and gray. Evidence warnings use amber. The supplied application tile provides the 16 and 32 pixel favicon entries, 180 and 192 pixel device icons, and its native 299 pixel version. The source images remain intact.
 
 ## Public sources and failure handling
 

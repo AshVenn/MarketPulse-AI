@@ -240,7 +240,7 @@ def make_run(state):
 
 
 async def persist_evidence(state, runtime: Runtime[WorkflowContext]):
-    # Le rapport référence une exécution déjà enregistrée par clé étrangère.
+    # The report references an already saved run through a foreign key.
     run = make_run(state)
     await run_in_threadpool(save_run, runtime.context.sentiment.engine, run)
     return {"report_run": run}

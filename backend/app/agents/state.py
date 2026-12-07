@@ -7,6 +7,7 @@ from uuid import UUID
 from typing_extensions import TypedDict
 
 from ..companies import Company
+from ..config import DEFAULT_REPORT_LANGUAGE
 from ..schemas import NewsSource, SourceReport
 from ..sentiment_schemas import SentimentSummary
 from ..services.collection import CollectionService
@@ -25,7 +26,7 @@ class WorkflowContext:
     sentiment: SentimentService = None
     ollama: object = None
     report_engine: object = None
-    language: str = "fr"
+    language: str = DEFAULT_REPORT_LANGUAGE
     regenerate: bool = False
 
 

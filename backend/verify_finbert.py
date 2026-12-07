@@ -13,9 +13,9 @@ from .app.config import Settings
 from .app.services.finbert import MODEL_NAME, FinBERT
 
 EXAMPLES = [
-    ("Attendu positif", "Microsoft reported stronger than expected quarterly earnings."),
-    ("Attendu negatif", "The company announced a significant decline in revenue and operating profit."),
-    ("Attendu neutre", "The company will publish its quarterly financial report on Friday."),
+    ("Expected positive", "Microsoft reported stronger than expected quarterly earnings."),
+    ("Expected negative", "The company announced a significant decline in revenue and operating profit."),
+    ("Expected neutral", "The company will publish its quarterly financial report on Friday."),
 ]
 
 
@@ -29,7 +29,7 @@ def copy_database(source, destination):
             pass
         with closing(sqlite3.connect(destination)) as copied:
             original.backup(copied)
-    print(f"Copie SQLite : {destination}")
+    print(f"SQLite backup: {destination}")
 
 
 def windows_working_set():
@@ -68,12 +68,12 @@ def benchmark(model, load_seconds):
     for _ in range(5):
         model.predict(inputs)
     elapsed = perf_counter() - start
-    print(f"Chargement local : {load_seconds:.3f} s")
-    print(f"Latence mediane (10 unites, modele chaud) : {median(samples) * 1000:.1f} ms")
-    print(f"Debit (5 lots de {len(inputs)}) : {5 * len(inputs) / elapsed:.2f} textes/s")
+    print(f"Local load: {load_seconds:.3f} s")
+    print(f"Median latency (10 requests, warm model): {median(samples) * 1000:.1f} ms")
+    print(f"Throughput (5 batches of {len(inputs)}): {5 * len(inputs) / elapsed:.2f} texts/s")
     memory = windows_working_set()
     if memory is not None:
-        print(f"Memoire residente du processus : {memory[0]:.1f} Mio (pic {memory[1]:.1f} Mio)")
+        print(f"Process working set: {memory[0]:.1f} MiB (peak {memory[1]:.1f} MiB)")
 
 
 def main():
@@ -98,16 +98,16 @@ def main():
     load_seconds = perf_counter() - start
     print(f"{MODEL_NAME} | {revision} | {next(model.parameters()).device}")
     if args.mode == "model":
-        print(f"Architecture : {type(model).__name__} ({model.config.num_hidden_layers} couches)")
-        print(f"Parametres : {sum(parameter.numel() for parameter in model.parameters()):,}")
-        print(f"Classes : {labels}")
-        print(f"Lot : {service.batch_size} | Longueur maximale : {service.max_tokens} jetons | Cache local seul")
+        print(f"Architecture : {type(model).__name__} ({model.config.num_hidden_layers} layers)")
+        print(f"Parameters: {sum(parameter.numel() for parameter in model.parameters()):,}")
+        print(f"Classes: {labels}")
+        print(f"Batch size: {service.batch_size} | Token limit: {service.max_tokens} tokens | Local cache only")
     elif args.mode == "synthetic":
         for (expected, text), prediction in zip(EXAMPLES, service.predict(EXAMPLES), strict=True):
             print(f"{expected} | {text}")
             print(f"  {prediction.predicted_label}: P+={prediction.probability_positive:.6f} "
                   f"P-={prediction.probability_negative:.6f} P0={prediction.probability_neutral:.6f} "
-                  f"confiance={prediction.confidence:.6f} score={prediction.sentiment_score:+.6f}")
+                  f"confidence={prediction.confidence:.6f} score={prediction.sentiment_score:+.6f}")
     else:
         benchmark(service, load_seconds)
 

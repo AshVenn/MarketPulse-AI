@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from ..agents.repository import get_run, list_runs
 from ..agents.schemas import AgentOptions, AgentRun, AgentRunPage
 from ..agents.state import WorkflowContext
+from ..config import DEFAULT_REPORT_LANGUAGE
 from ..report_schemas import AgentRunWithReport, Language
 from .news import SupportedCompany
 
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/api/agent", tags=["agent"])
 
 class AgentRequest(AgentOptions):
     synthesize: bool = False
-    language: Language = "fr"
+    language: Language = DEFAULT_REPORT_LANGUAGE
     regenerate: bool = False
 
 
@@ -22,8 +23,9 @@ class AgentRequest(AgentOptions):
 async def run_agent(request: Request, company: SupportedCompany,
                     options: Annotated[AgentRequest, Query()]) -> AgentRunWithReport | AgentRun:
     app = request.app.state
+    language = options.language if "language" in request.query_params else app.settings.report_language
     context = WorkflowContext(company, app.collection, app.sentiment, app.ollama, app.database,
-                              options.language, options.regenerate)
+                              language, options.regenerate)
     original_options = AgentOptions.model_validate(options.model_dump(exclude={"synthesize", "language", "regenerate"}))
     return await app.agent.run(context, original_options, synthesize=options.synthesize)
 

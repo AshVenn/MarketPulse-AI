@@ -27,7 +27,7 @@ attempts = Table(
 
 
 def analysis_text(document):
-    """Sélectionne le texte exact à scorer. Les notices SEC servent de contexte."""
+    """Select the exact text to score. SEC records provide context."""
     if document.source == NewsSource.SEC_EDGAR or not document.sentiment_eligible:
         return None
     text = document.sentiment_text

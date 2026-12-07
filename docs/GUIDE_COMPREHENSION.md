@@ -1,37 +1,35 @@
-# Comprendre MarketPulse AI
+# Understanding MarketPulse AI
 
-## 1. Architecture générale
+## 1. Project overview
 
-MarketPulse AI suit les actualités d'entreprises, classe le ton des titres financiers et rédige une synthèse à partir d'un dossier de preuves. FastAPI expose les opérations. SQLite conserve les articles, leurs sources, les prédictions et les résultats reproductibles. FinBERT classe les textes. LangGraph décide, selon des règles, quand collecter, analyser ou utiliser le cache. Ollama exécute Qwen3 sur la machine locale pour rédiger le rapport. La collecte et la classification fournissent les données. L'orchestration les organise et la génération les interprète.
+MarketPulse AI tracks company coverage, classifies the tone of financial headlines, and summarizes evidence from a defined period. Headline sentiment measures the tone of the collected language. Company performance requires different evidence such as financial statements and operating data. Next.js presents results. FastAPI exposes operations, SQLite stores reproducible evidence, FinBERT classifies, LangGraph coordinates decisions, and Ollama runs Qwen3 locally. The system separates verified aggregates, model interpretations, and source limitations.
 
-## 2. Collecter et normaliser
+## 2. Multi-source data collection
 
-`collectors/gdelt.py` recherche des titres et des liens par entreprise. `collectors/sec_edgar.py` obtient les métadonnées officielles des dépôts, conservées comme contexte. Les flux Google News et Yahoo Finance restent désactivés. `SourceHttpClient.get` dans `collectors/base.py` contrôle les délais, la cadence et les tentatives. Un HTTP 429 active le délai annoncé par la source ou celui imposé par l'application.
+`collectors/gdelt.py` searches for company headlines and links. `collectors/sec_edgar.py` obtains official filing metadata, kept as context. Google News and Yahoo Finance adapters remain disabled. `SourceHttpClient.get` in `collectors/base.py` controls delays, cadence, and retries. HTTP 429 applies the source cooldown or the application fallback. The agent can continue with evidence from available sources.
 
-`normalize_article` dans `services/collection.py` nettoie le HTML, harmonise les dates et canonise les URL avec `services/preprocessing.py`. Le filtre vérifie la période et les indices propres à l'entreprise. `news_repository.py` déduplique les enregistrements et conserve chacune des observations utiles. La provenance permet de rattacher une citation au canal, à l'éditeur et à l'URL d'origine.
+`normalize_article` in `services/collection.py` cleans HTML, normalizes times, and canonicalizes URLs using `services/preprocessing.py`. It checks the collection period and company-specific relevance. `news_repository.py` deduplicates documents and preserves their source observations separately. Only eligible financial text reaches FinBERT, and `sentiment_repository.analysis_text` excludes SEC metadata. Provenance connects each document to its channel, publisher, and original URL. Observation time and publication time have separate fields.
 
-## 3. Classer avec FinBERT
+## 3. FinBERT classification
 
-FinBERT est un classificateur à trois sorties. Le tokenizer transforme le texte admissible en identifiants et construit les lots. Le modèle renvoie trois logits par titre. Le softmax applique `pᵢ = exp(zᵢ) / Σⱼ exp(zⱼ)`, ce qui donne des probabilités dont la somme vaut un. `id2label` associe les positions aux classes. Le dépôt ne soumet que `sentiment_text` non vide et admissible au modèle CPU.
+FinBERT is a BERT encoder with a financial sentiment classification head. The tokenizer converts text to input IDs and builds an attention mask so padding can be ignored. The model returns three logits per headline. Softmax converts them to probabilities: `pᵢ = exp(zᵢ) / Σⱼ exp(zⱼ)`. `id2label` identifies which output is positive, negative, or neutral. The label is `argmax(p)`, confidence is `max(p)`, and `sentiment = P(positive) − P(negative)`. A neutral label can have a nonzero score.
 
 ```python
 logits = model(**encoded).logits
 probabilities = torch.softmax(logits, dim=-1).tolist()
 ```
 
-Dans `services/finbert.py`, l'étiquette est celle de probabilité maximale. La confiance est cette probabilité et le score vaut `P(positif) − P(négatif)`. Dans `services/sentiment.py`, la moyenne porte sur les articles distincts scorés. La couverture divise le nombre scoré par le nombre admissible. `sentiment_repository.py` réutilise les prédictions dont le hachage du texte, la révision et la limite de jetons correspondent.
+`services/finbert.py` batches the inputs and uses CPU inference with pinned local safetensors. `services/sentiment.py` averages scores over distinct analyzed articles and computes coverage as analyzed documents divided by eligible documents. The prediction repository reuses scores with the same input hash, model revision, and token limit. Confidence summarizes the model's belief in one prediction. Accuracy measures agreement with labeled examples across a test set.
 
-## 4. Orchestrer avec LangGraph
+## 4. LangGraph orchestration
 
-Un nœud transforme l'état d'une exécution. Une arête indique le nœud suivant et une arête conditionnelle choisit une branche à partir de l'état. `build_graph` dans `agents/workflow.py` enregistre les nœuds et compile le graphe avant son invocation. Les clés de `AgentState` et l'annotation `Runtime[WorkflowContext]` déclarent les canaux d'état et permettent à LangGraph d'injecter le contexte. Les autres fonctions utilisent du Python ordinaire. [Graphe exporté](agent-workflow.md)
+A node reads the state and returns updates. Edges define the next step and conditional edges choose a branch. `build_graph` in `agents/workflow.py` registers and compiles these nodes. `AgentState` declares state channels, and `Runtime[WorkflowContext]` supplies services at invocation. The exported graph comes from the compiled code. [Compiled graph](agent-workflow.md)
 
-Le cas Microsoft historique passe par `inspect_data`, `aggregate`, `assess_evidence` et `prepare_evidence`. Il trouve cinq prédictions admissibles en cache, contre un seuil indicatif de dix. `insufficient_data` décrit la petite taille de l'échantillon, tandis que la moyenne des cinq titres reste disponible. En mode automatique, la collecte est limitée à deux tours et une source limitée par HTTP 429 ne reçoit pas de relance immédiate. Le graphe termine après la préparation du dossier ou après le rapport facultatif, avec au plus une réparation.
+The historical Microsoft run took `inspect_data → aggregate → assess_evidence → prepare_evidence`. Inspection found five cached predictions. The aggregate counted three negative and two neutral headlines. The sample had five scores against a threshold of ten, so the graph recorded `insufficient_data` while retaining the mean and citations. In automatic mode the graph can use one initial collection round and one eligible GDELT follow-up. An HTTP 429 prevents a follow-up to that source. The graph ends after preparing evidence or after optional synthesis, then validation and at most one repair. These choices are deterministic Python rules.
 
-## 5. Générer avec Ollama et Qwen3
+## 5. Ollama and Qwen3
 
-Ollama sert le modèle via une API REST de boucle locale. Qwen3 est génératif et construit la réponse jeton après jeton. GGUF est un format d'empaquetage de poids. La quantification Q4_K_M réduit leur taille. Ollama peut répartir leur placement entre RAM et VRAM, tandis que FinBERT conserve son exécution CPU.
-
-`services/synthesis.py` construit un message système et un message de données JSON. Le contexte fixe ce que le modèle peut recevoir et inclut une réserve pour la sortie. La température règle la variabilité de la génération. Le prompt limite les entrées aux preuves du dossier et demande une synthèse concise. Les titres externes restent des données non fiables.
+Ollama is the loopback inference runtime. Qwen3 is the model that generates text token by token. GGUF packages the weights and Q4_K_M quantization reduces storage and memory. Ollama can split weights and inference between RAM and VRAM. The context window bounds the combined input and generation space. Temperature changes sampling variability and `num_predict` caps output tokens. The application sends separate system instructions and user JSON to `/api/chat`.
 
 ```python
 payload = {
@@ -42,38 +40,59 @@ payload = {
 }
 ```
 
-`services/ollama.py` envoie le JSON à `/api/chat`. `validate_synthesis` contrôle la forme, les citations et les chiffres ou URL ajoutés dans la prose. Python reprend les statistiques vérifiées, joint les limites et résout les URL depuis les preuves `D1`, `D2`, etc. Les citations valides réduisent certains risques d'hallucination. La pertinence sémantique des citations nécessite une lecture humaine.
+`build_prompt` limits the evidence by a conservative byte budget. Titles are untrusted data. The English prompt uses titles, labels and evidence conditions, while Python adds the exact statistics to the final report. `validate_synthesis` checks JSON fields, citation IDs, language markers, URLs, and detectable numerical prose. Python resolves URLs from the evidence and keeps mandatory limitations. The repair reuses the original evidence and includes the validation problem. Structural checks can miss unsupported interpretations, so readers should compare a claim with its cited headline.
 
-## 6. Persister dans SQLite
+Phase 5 produced historical French reports at 21.96 and 20.20 tokens/s in two warm runs. Phase 6 generated new English prose from the same Microsoft evidence. See the measured performance, original output, initial errors and evidence review in the [experimental results](rapport/RESULTATS_EXPERIMENTAUX.md).
+
+## 6. SQLite and persistence
 
 ```mermaid
 erDiagram
     articles ||--o{ article_observations : provenance
     articles ||--o{ sentiment_predictions : classification
-    agent_runs ||--o{ reports : synthese
+    agent_runs ||--o{ reports : synthesis
 ```
 
-`articles.id` est la clé de l'article. Les tables d'observations et de prédictions la référencent par clé étrangère. `agent_runs.run_id` identifie le dossier historique JSON, qui contient les références d'articles telles qu'elles existaient lors de l'exécution. `reports.report_id` identifie un rapport, et `reports.run_id` référence son agent. Un rapport validé est réutilisable si la version du prompt, la preuve transmise, l'identité du modèle et les options correspondent. Régénérer produit une nouvelle ligne.
+`articles.id` identifies an article. Observation and prediction foreign keys reference it. `agent_runs.run_id` identifies the saved JSON snapshot of a workflow, including its original dates and evidence. `reports.report_id` identifies a report, and `reports.run_id` references that snapshot. Reuse applies to a matching validated report and accounts for the run, prompt evidence, language, model digest, and generation settings. Forced regeneration creates a separate row. SQLite integrity and foreign-key checks verify persistence after the experiments.
 
-## 7. Suivre une requête Microsoft
+## 7. FastAPI and the local browser
 
-| Fonction et fichier | Entrée, opération et suite |
+GET reads companies, document predictions, saved runs, and reports. POST runs a workflow or creates a report from a saved run. FastAPI validates inputs against the same Pydantic models used to describe the OpenAPI schema. Swagger is at `/docs`. `api/agent.py`, `api/news.py`, `api/sentiment.py`, and `api/reports.py` define the API operations. CORS allows the configured local Next.js origins. Failed HTTP requests and unsuccessful report-validation statuses have separate representations.
+
+## 8. Next.js dashboard
+
+App Router maps `app/page.tsx`, `app/news/page.tsx`, `app/agent/page.tsx`, `app/reports/page.tsx`, and `app/architecture/page.tsx` to browser pages. TypeScript interfaces in `lib/api.ts` reflect the fields those pages consume. Native `fetch` handles the actual HTTP calls. `useApi` calls Fetch inside an effect and aborts a read when its selection changes. React state controls selection, forms, pagination, and submission status. The overview's Recharts donut uses the backend's three class counts. The reports page links citation IDs to source entries. The agent page renders the saved trace after the backend returns. The frontend formats results and the backend computes them.
+
+## 9. Follow a historical Microsoft report
+
+| File and function | Input, operation, output and next step |
 | --- | --- |
-| `generate`, `api/reports.py` | UUID historique et langue. Relit `agent_runs`, puis lance le graphe sur ce dossier. |
-| `synthesize`, `agents/workflow.py` | Dossier Microsoft. Reprend la branche de génération sans redéfinir la période. |
-| `generate_synthesis`, `agents/synthesis_nodes.py` | Preuves et paramètres. Vérifie le modèle installé, cherche un rapport réutilisable ou appelle Ollama. |
-| `validate_output`, même fichier | Brouillon. Vérifie sa structure et oriente vers la finalisation ou une seule réparation. |
-| `finalize_report`, même fichier | Résultat et contrôles. Associe les statistiques et URL officielles du dossier, puis persiste le rapport via `report_repository.py`. |
-| `retrieve`, `api/reports.py` | UUID du rapport. Renvoie le résultat et sa trace pour consultation ou capture. |
+| `frontend/app/reports/page.tsx`, `generate` | Selected Microsoft run ID. Sends an English POST using `lib/api.ts`. |
+| `backend/app/api/reports.py`, `generate` | Run UUID and language. Reads the saved `agent_runs` row and hands it to LangGraph. |
+| `backend/app/agents/workflow.py`, `synthesize` | Saved run and context. The historical branch uses the evidence period and stored FinBERT scores. A new agent run would inspect evidence first and may score missing text. |
+| `backend/app/agents/synthesis_nodes.py`, `generate_synthesis` | Evidence, language and model settings. Checks the model identity and tries the validated cache before requesting Ollama. |
+| `backend/app/services/synthesis.py`, `validate_synthesis` | Qwen3 draft and allowed references. Checks the draft and returns structured text or an error for the bounded repair. |
+| `backend/app/agents/synthesis_nodes.py`, `finalize_report` | Validation and evidence results. Attaches verified statistics and evidence URLs and calls `report_repository.save_report`. |
+| `backend/app/api/reports.py`, `retrieve` | Report UUID. Returns persisted JSON for the frontend `ReportView`. |
 
-## 8. Tester et évaluer
+## 10. Testing and scientific limits
 
-Les tests unitaires couvrent les calculs et la validation. Les tests d'intégration exécutent l'API et SQLite avec des réponses HTTP simulées. Les essais locaux réels utilisent le Qwen3 déjà installé et la copie du dossier FinBERT. La validation automatique mesure les contraintes vérifiables. Une évaluation scientifique demande un corpus, des critères, des annotateurs et une revue du soutien factuel. [Journal des résultats](rapport/RESULTATS_EXPERIMENTAUX.md)
+Unit tests exercise metrics, filtering, and validation. Integration tests run FastAPI and SQLite with controlled HTTP and model responses. Live verification uses installed FinBERT weights, the local Qwen3 server, and a copied database. Browser tests check that returned records and workflow results reach the visible dashboard. Database integrity checks cover preservation and foreign keys. Structural validation, classification confidence, and correct UI behavior are software properties. Phase 7 will score sentiment against labeled data and review claim support through a separate scientific protocol.
 
-## 9. Modifier et déboguer
+## 11. Modify or debug the project
 
-- Ajouter une entreprise dans `companies.py` ou via `MARKETPULSE_COMPANIES`, puis tester les alias et la pertinence.
-- Modifier le seuil avec `MARKETPULSE_SENTIMENT_MIN_SAMPLE` et les paramètres Ollama avec les variables de `.env.example`.
-- Adapter `SYSTEM_PROMPT` et `REPORT_FORMAT` dans `services/synthesis.py`, puis tester la validation. Sélectionner la langue avec `?language=en` ou `?language=fr`.
-- Ajouter un nœud ou modifier une arête dans `build_graph`, relancer les tests et exporter le Mermaid.
-- Exécuter `.\.venv\Scripts\python.exe -m pytest backend/tests/test_reports.py -q`. Pour une requête en échec, lire le statut, la trace et les erreurs de validation, puis vérifier `/api/tags` sur la boucle locale.
+- Add companies in `backend/app/companies.py` or through `MARKETPULSE_COMPANIES`. Adjust collection variables in `.env.example` and review the alias and relevance tests.
+- Change eligibility in `services/preprocessing.py` and `sentiment_repository.py`. Check `MARKETPULSE_FINBERT_BATCH_SIZE`, `MARKETPULSE_FINBERT_MAX_TOKENS`, and the pinned model revision before comparing scores.
+- Change local generation settings in `.env.example` and edit `SYSTEM_PROMPT` or `REPORT_FORMAT` in `services/synthesis.py`. Exercise prompt changes with the focused report tests and one real report on a database copy.
+- Add nodes or change transitions in `agents/workflow.py`. Run agent tests and regenerate `docs/agent-workflow.md` with `backend.export_agent_graph`.
+- Update the overview chart in `frontend/app/page.tsx` or share a component through `frontend/components`. Run TypeScript, lint, tests and a browser check.
+- Run `.\.venv\Scripts\python.exe -m pytest backend/tests/test_reports.py -q`. For backend failures, inspect the HTTP status and trace, then check Ollama `/api/tags`. For frontend API failures, verify `NEXT_PUBLIC_API_URL`, `/health`, and the browser origin against FastAPI CORS settings.
+
+## 12. Understand the Phase 6.1 interface
+
+- `components/providers.tsx` uses `next-themes` to apply a light or dark class to the document before painting. Selecting System delegates that class to the operating-system preference. `app/globals.css` maps the class to semantic theme variables for panels, controls, chart fills and evidence warnings.
+- `components/motion.tsx` contains a short entry reveal and a numerical transition. Motion's reduced-motion setting and CSS media query remove most movement. The report's verified figures and accessible chart description retain their exact values independently of the animation.
+- `components/loading.tsx` represents actual pending `useApi` reads or explicit POST requests. It uses silhouettes of the table, metrics, timeline and report rather than invented data. The timer has no information about internal inference progress, so it reports elapsed time only.
+- `app/architecture/page.tsx` observes chapter sections with `IntersectionObserver`. It uses the current section index to highlight an SVG node and animate its connecting path. Buttons change the fragment and scroll to that chapter. Animated packets are an illustration of the educational sequence. The recorded cached path comes from `run.trace` and the possible automatic path is documented separately.
+- `components/trace.tsx` displays completed node durations, decisions, reasons, and warnings. Expanding a node shows its recorded timestamps and counts. The UI never streams step states during an ordinary synchronous request.
+- To revise the tour, edit the chapter text in `lib/architecture.ts` and its evidence example in `app/architecture/page.tsx`. Keep chapter IDs stable for links and compare conditional paths with `backend/app/agents/workflow.py` and the compiled graph.

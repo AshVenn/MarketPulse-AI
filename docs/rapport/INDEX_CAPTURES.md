@@ -1,36 +1,37 @@
-# Index des captures du rapport
+# Academic screenshot index
 
-Les commandes partent de la racine de MarketPulse AI dans PowerShell. Les captures déjà présentes sont conservées. Cet index indique les vues essentielles pour documenter l'analyse de sentiment et l'orchestration.
+Commands start at the repository root in PowerShell. Historical screenshots retain their original files and content. Use the English captions below in the final report.
 
-## Phase 3 · Analyse du sentiment
+| Phase | Existing file | English academic caption |
+| --- | --- | --- |
+| 1 | `01_structure_projet.png` | Phase 1 workspace and separation of backend components. |
+| 1 | `02_api_swagger.png` | Historical FastAPI interface showing the initial health and news endpoints. |
+| Current | `02b_api_swagger_current.png` | Current FastAPI documentation showing all 13 routes across health, collection, sentiment, agent execution, and reports. |
+| 2 | `03_collecte_multisources.png` | Collection of financial evidence and source-level results. |
+| 2 | `04_tests_backend.png` | Automated backend tests for data collection and API behavior. |
+| 3 | `05_configuration_finbert.png` | Configuration of the pretrained FinBERT model. |
+| 3 | `06_classification_finbert.png` | FinBERT classifications on three synthetic financial statements. |
+| 3 | `07_agregation_sentiment.png` | Analysis and aggregation of sentiment in collected financial headlines. |
+| 4 | `08_graphe_langgraph.png` | Historical Phase 4 LangGraph workflow for evidence collection and sentiment analysis. |
+| Current | `08b_graphe_langgraph_current.png` | Final MarketPulse AI workflow compiled with LangGraph. |
+| 4 | `09_execution_agent.png` | Recorded agent workflow and routing decisions based on available evidence. |
+| 5 | `10_inference_locale_qwen3.png` | Local Qwen3 inference through Ollama and measured generation performance. |
+| 5 | `11_synthese_financiere.png` | Historical French financial synthesis grounded in FinBERT results and collected sources. |
 
-| Fichier | Légende |
-| --- | --- |
-| `05_configuration_finbert.png` | Configuration de l'architecture du modèle préentraîné FinBERT. |
-| `06_classification_finbert.png` | Résultats de classification de FinBERT sur trois énoncés financiers synthétiques. |
-| `07_agregation_sentiment.png` | Analyse et agrégation du sentiment des actualités financières réelles. |
+## Current API reference
 
-Le dossier de référence est `docs/rapport/captures/03_analyse_sentiment/`. Les fichiers `05`, `06` et `07` sont présents. Utiliser les commandes ci-dessous pour les reproduire en cas de besoin et conserver les originaux.
+The [current Swagger screenshot](captures/01_environnement/02b_api_swagger_current.png) is the API reference for the final application. The original Phase 1 screenshot remains in the same folder. Start FastAPI using the [startup commands](../../README.md#run-the-english-dashboard), open `http://127.0.0.1:8000/docs` at 1440 pixels wide, collapse **Schemas**, and capture the full endpoint list. The capture used the live `/openapi.json` response with Swagger UI 5.36.0 served from a temporary local copy because the capture browser could not load the CDN bundle.
 
-## 05 Configuration
+## Phase 3 · FinBERT evidence
+
+Files 05–07 are in `docs/rapport/captures/03_analyse_sentiment/`. The first command prints model identity, revision, architecture, parameter count, labels and CPU device. The second prints the synthetic statements, probabilities, predicted labels, confidence and score.
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.verify_finbert model
-```
-
-La sortie indique l'identifiant, la révision, l'architecture, le nombre de paramètres, les classes et le périphérique CPU.
-
-## 06 Classification synthétique
-
-```powershell
 .\.venv\Scripts\python.exe -m backend.verify_finbert synthetic
 ```
 
-La commande charge le modèle depuis le cache local et affiche les trois phrases avec les probabilités, la classe prédite, la confiance et le score.
-
-## 07 Agrégation Microsoft
-
-Dans le premier terminal, préparer la copie si nécessaire puis démarrer le backend avec cette base. La source contient les 23 documents réellement collectés lors de la phase 2.1.
+For the historical aggregation, prepare a copy of the Phase 2.1 database, then start FastAPI in the first terminal.
 
 ```powershell
 $sourceDb = 'data/phase2-1-verification/20261203T153916179564Z/live.sqlite3'
@@ -41,58 +42,49 @@ if (!(Test-Path $sentimentDb)) {
 $env:MARKETPULSE_DATABASE_PATH = (Resolve-Path $sentimentDb).Path
 $env:HF_HUB_OFFLINE = '1'
 $env:HF_HUB_DISABLE_TELEMETRY = '1'
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Dans un second terminal, produire la vue compacte après le démarrage du serveur.
+In a second terminal, show the aggregate counts, mean, coverage and warning.
 
 ```powershell
 $base = 'http://127.0.0.1:8000'
-$analysis = Invoke-RestMethod -Method Post "$base/api/analyze/MSFT"
-$s = $analysis.summary
+$s = (Invoke-RestMethod -Method Post "$base/api/analyze/MSFT").summary
 [pscustomobject]@{
-    Societe = $s.ticker
+    Company = $s.ticker
     Documents = $s.total_documents
-    Eligibles = $s.eligible_documents
-    Analyses = $s.scored_documents
-    Positifs = $s.label_counts.positive
-    Negatifs = $s.label_counts.negative
-    Neutres = $s.label_counts.neutral
-    Sentiment_moyen = '{0:F6}' -f $s.mean_sentiment
-    Couverture = '{0:P0}' -f $s.coverage
-    Avertissement = $s.insufficient_sample_warning
+    Eligible = $s.eligible_documents
+    Analyzed = $s.scored_documents
+    Positive = $s.label_counts.positive
+    Negative = $s.label_counts.negative
+    Neutral = $s.label_counts.neutral
+    MeanSentiment = '{0:F6}' -f $s.mean_sentiment
+    Coverage = '{0:P0}' -f $s.coverage
+    Warning = $s.insufficient_sample_warning
 } | Format-List
 ```
 
-La commande réutilise les prédictions déjà présentes sur la copie. Le [rapport d'expériences](RESULTATS_EXPERIMENTAUX.md) conserve les résultats et mesures sans requérir d'autres captures.
+## Final architecture · Compiled LangGraph workflow
 
-## Phase 4 · Orchestration agentique
+Use [capture 08b](captures/04_orchestration_agentique/08b_graphe_langgraph_current.png) in the final report's architecture section. The graph shows how the agent collects or reuses data, scores and prepares evidence, and optionally persists that evidence before local Qwen3 synthesis. Report generation can also start from a saved run. Python checks the draft's structure and citation IDs, allows one repair if validation fails, and finalizes the report status.
 
-Les deux captures historiques sont conservées dans `docs/rapport/captures/04_orchestration_agentique/`. Le diagramme généré depuis la phase 5 contient aussi la branche optionnelle de synthèse.
-
-| Fichier | Légende |
-| --- | --- |
-| `08_graphe_langgraph.png` | Graphe d'orchestration agentique et transitions conditionnelles du système MarketPulse AI. |
-| `09_execution_agent.png` | Trace d'exécution du workflow agentique et justification des décisions prises en fonction des données disponibles. |
-
-### 08 Graphe compilé
+To reproduce the diagram, export the compiled workflow and open the Markdown preview with `Ctrl+Shift+V` in VS Code. The report figure uses the bundled Mermaid renderer on a white background. [Compiled Mermaid source](../agent-workflow.md)
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.export_agent_graph
 code docs/agent-workflow.md
 ```
 
-Dans VS Code, appuyer sur `Ctrl+Shift+V` pour ouvrir l'aperçu Markdown et afficher le diagramme. Capturer le graphe entier, avec les transitions conditionnelles en pointillés. L'aperçu Mermaid est intégré à la version 1.148.0 vérifiée sur ce poste et le fichier est généré à partir du graphe compilé. [Aperçu Mermaid de VS Code](https://code.visualstudio.com/docs/languages/markdown#_mermaid-diagram-rendering)
+## Phase 4 · Historical agent workflow
 
-### 09 Exécution Microsoft depuis le cache
+[Capture 08](captures/04_orchestration_agentique/08_graphe_langgraph.png) records the initial compiled graph. Capture 09 in the same folder records an actual cached run from that phase.
 
-Dans le premier terminal, démarrer le backend avec la copie de la base contenant les cinq prédictions FinBERT réelles.
+Start FastAPI with the Phase 4 backup. Read the original historical run to retain its exact 45-day window. Running the workflow today would calculate a new period.
 
 ```powershell
-$sourceDb = 'data/phase3-verification/finbert.sqlite3'
 $agentDb = 'data/phase4-verification/agent.sqlite3'
 if (!(Test-Path $agentDb)) {
-    .\.venv\Scripts\python.exe -m backend.verify_finbert copy-database $sourceDb $agentDb
+    .\.venv\Scripts\python.exe -m backend.verify_finbert copy-database 'data/phase3-verification/finbert.sqlite3' $agentDb
 }
 $env:MARKETPULSE_DATABASE_PATH = (Resolve-Path $agentDb).Path
 $env:HF_HUB_OFFLINE = '1'
@@ -100,73 +92,35 @@ $env:LANGSMITH_TRACING = 'false'
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Dans un second terminal, exécuter le graphe en mode cache seul et afficher la trace compacte.
-
 ```powershell
 $base = 'http://127.0.0.1:8000'
-$r = Invoke-RestMethod -Method Post "$base/api/agent/run/MSFT?collection_mode=cached_only&lookback_days=45&max_documents=25"
+$r = Invoke-RestMethod "$base/api/agent/runs/2386bfba-dab9-4b14-8fda-e876f1aa71ad"
 $q = $r.evidence_quality
-"$($r.ticker) | Statut : $($r.status) | Tours de collecte : $($r.collection_rounds.Count)"
-"Stock : $($q.available_documents) | Admissibles : $($q.eligible_documents) | Classes : $($q.scored_documents) / $($q.minimum_sample) | Editeurs : $($q.scored_publishers)"
-"Couverture : $('{0:P0}' -f $q.eligible_document_coverage) | Citations : $($r.evidence.documents.Count)"
+"$($r.ticker) | Status: $($r.status) | Collection rounds: $($r.collection_rounds.Count)"
+"Available: $($q.available_documents) | Eligible: $($q.eligible_documents) | Analyzed: $($q.scored_documents) / $($q.minimum_sample) | Publishers: $($q.scored_publishers)"
+"Coverage: $('{0:P0}' -f $q.eligible_document_coverage) | Citations: $($r.evidence.documents.Count)"
 $r.trace | Format-Table node, decision, reason -Wrap -AutoSize
-$r.warnings | ForEach-Object { "Avertissement : $_" }
+$r.warnings | ForEach-Object { "Warning: $_" }
 ```
 
-La fenêtre de 45 jours est calculée au moment de l'exécution. Le résultat expérimental original est également conservé dans la copie SQLite et peut être relu par son identifiant historique.
+## Phase 5 · Historical French synthesis
 
-```powershell
-Invoke-RestMethod "$base/api/agent/runs/2386bfba-dab9-4b14-8fda-e876f1aa71ad"
-```
-
-## Phase 5 · Synthèse locale
-
-Dossier `docs/rapport/captures/05_synthese_llm/`.
-
-| Fichier | Légende | État |
-| --- | --- | --- |
-| `10_inference_locale_qwen3.png` | Exécution locale du modèle génératif Qwen3 via Ollama et mesure des performances d'inférence. | Capture préliminaire présente et conservée. |
-| `11_synthese_financiere.png` | Synthèse financière générée automatiquement à partir des résultats de FinBERT et des sources collectées. | À prendre sur le rapport Microsoft enregistré. |
-
-Vérifier le serveur et le modèle dans PowerShell. Si le serveur est arrêté, le démarrer dans ce terminal.
-
-```powershell
-$ollamaExe = (Get-Command ollama -ErrorAction SilentlyContinue).Source
-if (!$ollamaExe) { $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs/Ollama/ollama.exe' }
-& $ollamaExe --version
-& $ollamaExe list
-try {
-    Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 3 -ErrorAction Stop
-} catch {
-    $env:OLLAMA_NO_CLOUD = '1'
-    & $ollamaExe serve
-}
-```
-
-Depuis la racine, ouvrir un autre terminal pour le backend.
-
-```powershell
-$phase5Db = 'data/phase5-verification/synthesis.sqlite3'
-if (!(Test-Path $phase5Db)) {
-    .\.venv\Scripts\python.exe -m backend.verify_finbert copy-database 'data/phase4-verification/agent.sqlite3' $phase5Db
-}
-$env:MARKETPULSE_DATABASE_PATH = (Resolve-Path $phase5Db).Path
-$env:HF_HUB_OFFLINE = '1'
-$env:LANGSMITH_TRACING = 'false'
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
-```
-
-Dans un dernier terminal, relire le rapport Microsoft validé pendant l'expérience. Si la base vient d'être copiée, générer d'abord un rapport sur les preuves historiques et vérifier qu'il affiche les états `generated` et `passed`.
+Files 10 and 11 are in `docs/rapport/captures/05_synthese_llm/`. File 10 records preliminary local inference and file 11 records the original French report. Start Ollama and FastAPI following the README, using `data/phase5-verification/synthesis.sqlite3` for the historical terminal view. The formatter now uses English labels and preserves the recorded French analysis verbatim.
 
 ```powershell
 $env:PYTHONIOENCODING = 'utf-8'
 .\.venv\Scripts\python.exe -m backend.verify_synthesis --report-id b08dab40-76ce-40a8-ae32-3aad7e4590e8
 ```
 
-Pour générer un rapport à partir d'une copie fraîche, utiliser la commande suivante. Le texte peut varier d'une génération à l'autre.
+## Current branded dashboard and architecture tour
 
-```powershell
-.\.venv\Scripts\python.exe -m backend.verify_synthesis --run-id 2386bfba-dab9-4b14-8fda-e876f1aa71ad
-```
+Use `data/phase6-verification/dashboard.sqlite3`, FastAPI on `127.0.0.1:8000`, and Next.js on `localhost:3000`. Follow the [startup commands](../../README.md#run-the-english-dashboard). Use the stored Microsoft run `2386bfba-dab9-4b14-8fda-e876f1aa71ad` and English report `67b34978-f110-4122-8e2f-c223506c9306`. For a fresh Phase 6 backup, generate the English report through the saved run and substitute the newly returned report ID. Use the validated report and keep the saved evidence period visible.
 
-Capturer le bloc affichant Microsoft, le modèle et son digest, la période d'origine, le score et sa couverture, le texte français, les références, les limites et la validation. Les mesures de la phase 5 figurent dans le [rapport d'expériences](RESULTATS_EXPERIMENTAUX.md).
+The four images show the current navy and blue branding in **Light** at 100% zoom. They are saved in `docs/rapport/captures/06_interface_utilisateur/`. Use the viewports below to reproduce them. The original green Phase 6.1 screenshots are preserved in [the Phase 6.1 archive](captures/06_interface_utilisateur/archive-phase-6-1/). The Phase 1–5 captures still illustrate their original project stages and experiments.
+
+| File and exact browser URL | Required view | English academic caption |
+| --- | --- | --- |
+| `12_market_overview.png` · [Microsoft overview](http://localhost:3000/?ticker=MSFT) | 1440 × 1000. At the top, include the saved period, insufficient-evidence warning, score, document counts, donut and evidence quality. | MarketPulse AI overview displaying financial sentiment indicators, sentiment distribution and evidence quality. |
+| `13_agent_execution.png` · [Historical Microsoft run](http://localhost:3000/agent?ticker=MSFT&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1070. Keep the selected saved run. Include the evidence period, status, coverage, warnings and four recorded decision nodes. | Interactive agent execution interface displaying recorded LangGraph nodes, conditional routing decisions and evidence limitations. |
+| `14_financial_report.png` · [English Microsoft report](http://localhost:3000/reports?ticker=MSFT&report=67b34978-f110-4122-8e2f-c223506c9306&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1530. Scroll to the report header and open Generation and validation details. Include verified indicators, English findings, sources and limitations. Keep report history and generation controls outside the crop. | Qwen3-generated financial intelligence report displaying verified sentiment indicators, evidence citations and analytical limitations. |
+| `15_architecture_storytelling.png` · [LangGraph chapter](http://localhost:3000/architecture#langgraph) | 1440 × 700. Wait for the LangGraph node to highlight, keep Cached only selected, and capture the sticky diagram, chapter progress, technical explanation and recorded Microsoft route. | Interactive architecture storytelling interface illustrating the flow of financial evidence through the MarketPulse AI processing pipeline. |

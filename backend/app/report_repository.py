@@ -52,8 +52,14 @@ def get_report(engine, report_id):
     return Report.model_validate(row) if row else None
 
 
-def list_reports(engine, ticker, limit, offset):
+def list_reports(engine, ticker, limit, offset, language=None, validated=None, run_id=None):
     filters = [reports.c.ticker == ticker] if ticker else []
+    if language is not None:
+        filters.append(reports.c.result["language"].as_string() == language)
+    if validated is not None:
+        filters.append(reports.c.validated.is_(validated))
+    if run_id is not None:
+        filters.append(reports.c.run_id == str(run_id))
     with engine.connect() as connection:
         connection.exec_driver_sql("BEGIN")
         total = connection.execute(select(func.count()).select_from(reports).where(*filters)).scalar_one()

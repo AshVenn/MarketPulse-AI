@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
@@ -8,6 +9,7 @@ from .companies import Company, default_companies
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FINBERT_REVISION = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+DEFAULT_REPORT_LANGUAGE = "en"
 
 
 class Settings(BaseSettings):
@@ -32,6 +34,7 @@ class Settings(BaseSettings):
     finbert_batch_size: int = Field(default=8, ge=1, le=64)
     finbert_max_tokens: int = Field(default=128, ge=8, le=512)
     sentiment_min_sample: int = Field(default=10, ge=1)
+    report_language: Literal["en", "fr"] = DEFAULT_REPORT_LANGUAGE
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b-instruct"
     ollama_temperature: float = Field(default=0.2, ge=0, le=2)

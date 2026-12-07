@@ -8,7 +8,7 @@ class OllamaUnavailable(RuntimeError):
 
 
 class OllamaClient:
-    """Client HTTP local et limite de concurrence pour le modèle."""
+    """Local HTTP client with a concurrency limit for model requests."""
 
     def __init__(self, http, settings):
         self.http = http

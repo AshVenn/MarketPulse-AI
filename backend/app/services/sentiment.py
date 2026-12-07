@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def metrics(documents):
-    """Calcule les moyennes sur les documents scorés et la couverture sur les admissibles."""
+    """Average the scored documents and measure coverage of eligible documents."""
     predictions = [record.prediction for record in documents if record.prediction is not None]
     states = Counter(record.status for record in documents)
     eligible = len(documents) - states["context_only"]
@@ -87,7 +87,7 @@ class SentimentService:
             if text is None:
                 skipped_context_only += 1
             elif record.prediction is not None and not force:
-                # Le dépôt vérifie déjà le texte, la version du modèle et la limite de jetons.
+                # The repository already checks the text, model revision, and token limit.
                 skipped_cached += 1
             else:
                 inputs[record.document.id] = text

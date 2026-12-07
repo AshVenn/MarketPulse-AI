@@ -1,27 +1,41 @@
-# Journal technique
+# Technical journal
 
-## 3 décembre 2026 · Phase 3
+## December 3, 2026 · Phase 3
 
-- Le poste vérifié utilise Windows, Python 3.11.9, un Intel Core i5-11400H de 11e génération et 15,84 Gio de RAM utilisable. `nvidia-smi` détecte une GeForce RTX 3050 Ti Laptop avec 4 096 Mio. PyTorch utilise le CPU et signale CUDA indisponible dans cette installation.
-- Les imports PyTorch `2.15.0+cpu`, Transformers `5.25.1`, safetensors `0.8.0` et `huggingface-hub` `2.5.0` ont été vérifiés. Le snapshot local comportait déjà le fichier safetensors de 437 965 908 octets et les fichiers du tokenizer. Cette phase a réutilisé les dépendances et les poids présents.
-- L'inférence emploie le commit `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`, la configuration d'étiquettes du modèle et une limite de 128 jetons avec des lots de huit par défaut. La préparation initiale du modèle utilise un verrou par processus. Les scores du rapport proviennent de l'inférence locale avec `HF_HUB_OFFLINE=1`. [Licence des poids CC BY-NC-SA 4.0](https://huggingface.co/ProsusAI/finbert#model-weights-license)
-- SQLite garde les probabilités et le SHA-256 de `sentiment_text`. La clé de prédiction associe le document, le modèle, sa révision et le hachage du texte. L'agrégation relit uniquement le score en vigueur pour ce texte, cette révision et la limite de jetons active. Un recalcul forcé met la prédiction à jour sans ajouter un doublon.
-- La base de la phase 2.1 est `data/phase2-1-verification/20261203T153916179564Z/live.sqlite3`. La commande de sauvegarde SQLite l'a lue en mode lecture seule et a créé `data/phase3-verification/finbert.sqlite3` pour les essais. La vérification HTTP a utilisé cette copie.
-- Les tests automatisés simulent l'inférence. Les trois phrases synthétiques, les titres réellement collectés et les relevés HTTP proviennent d'une exécution séparée. [Résultats expérimentaux](RESULTATS_EXPERIMENTAUX.md)
+- The verified Windows machine used Python 3.11.9, an Intel Core i5-11400H, and 15.84 GiB usable RAM. `nvidia-smi` detected a GeForce RTX 3050 Ti Laptop with 4,096 MiB. The installed PyTorch build used CPU and reported no CUDA runtime.
+- Imports verified PyTorch `2.15.0+cpu`, Transformers `5.25.1`, safetensors `0.8.0`, and `huggingface-hub` `2.5.0`. The local snapshot already contained a 437,965,908-byte safetensors file and tokenizer files. This phase reused installed dependencies and weights.
+- Inference used revision `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`, the model's label mapping, a 128-token limit, and eight-text batches. A per-process lock guards initial model loading. The results used local `HF_HUB_OFFLINE=1` inference. [CC BY-NC-SA 4.0 weights](https://huggingface.co/ProsusAI/finbert#model-weights-license)
+- SQLite stores class probabilities and the SHA-256 of `sentiment_text`. Prediction identity combines document, model, revision, and input hash. Aggregation reads only valid results for the active text, revision and token limit. A forced analysis updates the same identity.
+- `data/phase2-1-verification/20261203T153916179564Z/live.sqlite3` was opened read-only to create `data/phase3-verification/finbert.sqlite3`. The HTTP check used the copy. Automated tests simulated inference. Synthetic statements, real headlines, and HTTP measurements were verified separately. [Experimental results](RESULTATS_EXPERIMENTAUX.md)
 
-## 3 décembre 2026 · Phase 4
+## December 3, 2026 · Phase 4
 
-- LangGraph `1.2.25` était déjà installé dans `.venv`. `pip check` a confirmé la compatibilité et les 41 tests de référence ont réussi avant les modifications.
-- Le `StateGraph` injecte les services dans son contexte et utilise un état typé. La stratégie est adaptative et fondée sur des règles. Le mode cache seul est le défaut. Le mode automatique autorise un premier tour puis une recherche GDELT par récence si le premier tour GDELT a réussi et que la couverture admissible reste insuffisante.
-- Les clients existants conservent leurs délais, leur cadence et leur budget de tentatives. Dans le graphe, HTTP 429 termine immédiatement la tentative du canal et applique le délai `Retry-After` ou le délai local. La trace signale la décision de poursuivre avec les données disponibles.
-- SQLite enregistre les exécutions dans `agent_runs`. Les données de la phase 3 proviennent de `data/phase3-verification/finbert.sqlite3`, copiée en lecture seule vers `data/phase4-verification/agent.sqlite3`. Les traces restent locales et l'exécution désactive explicitement LangSmith.
-- Le diagramme exporté provient de `get_graph().draw_mermaid()` sur le graphe compilé. La version locale de VS Code est 1.148.0. La procédure de rendu utilise son aperçu Markdown intégré. [Index des captures](INDEX_CAPTURES.md)
+- LangGraph `1.2.25` was installed. `pip check` passed and all 41 reference tests passed before changes.
+- `StateGraph` injects services through its context and uses a typed state. Cached-only is the default. An automatic run can perform one initial collection round and one GDELT recency follow-up after a healthy initial response if coverage remains low.
+- Existing clients retain timeouts, request cadence and retry budgets. An HTTP 429 ends that channel's attempt and applies `Retry-After` or the local cooldown. The trace records how the workflow continues with available evidence.
+- `agent_runs` stores executions in `data/phase4-verification/agent.sqlite3`, backed up read-only from the Phase 3 database. Traces stay local and workflow execution disables LangSmith.
+- The exported diagram comes from `get_graph().draw_mermaid()` on the compiled graph. VS Code 1.148.0 rendered it using its Markdown preview. [Screenshot index](INDEX_CAPTURES.md)
 
-## 7 décembre 2026 · Phase 5
+## December 7, 2026 · Phase 5
 
-- Le point de départ sur `main` était `5c9cd5d`. Les 49 tests de référence ont réussi, puis les 49 tests ont réussi après le refactoring. Le document OpenAPI était identique avant l'ajout de la phase 5, et les requêtes HTTP en cache ont réutilisé les cinq prédictions Microsoft.
-- Les annotations ordinaires ont été retirées des fonctions internes. Les modèles Pydantic, les paramètres FastAPI, les champs dataclass et le contexte LangGraph gardent leurs déclarations nécessaires. Le protocole abstrait des collecteurs a été supprimé. Les clients HTTP et le modèle FinBERT conservent leur état utile.
-- La sauvegarde SQLite a lu `data/phase4-verification/agent.sqlite3` en lecture seule et écrit `data/phase5-verification/synthesis.sqlite3`. L'identifiant Microsoft historique conserve les dates du dossier. Les exécutions et rapports de vérification restent locaux.
-- Ollama `0.40.21` expose sur la boucle locale `qwen3:4b-instruct`, GGUF `Q4_K_M`. Le plateau local contenait déjà les poids. Aucun composant ni poids supplémentaire n'a été installé. [Fiche Ollama du modèle](https://ollama.com/library/qwen3:4b-instruct)
-- La route peut reprendre directement une exécution historique. La branche facultative du graphe enregistre d'abord le dossier de preuves, puis demande un JSON au modèle. Le code valide les champs et identifiants, résout les URL depuis le dossier et rattache les chiffres vérifiés. Après un rejet, une seule réparation est autorisée.
-- La synthèse Microsoft retenue a réussi au premier essai avec le prompt final. Les chiffres étaient balisés `display_only` dans l'entrée du modèle et joints au rapport par Python. Deux constats renvoient aux preuves d'origine. Tesla a suivi la sortie sans synthèse. L'essai de capture 11 a relu le rapport sur le port 8000 avec le formateur du projet. [Résultats expérimentaux](RESULTATS_EXPERIMENTAUX.md)
+- On `main` at `5c9cd5d`, 49 reference tests passed before and after refactoring. OpenAPI was identical before adding synthesis. Cached HTTP requests reused five Microsoft predictions.
+- Internal function annotations and the collector protocol were removed. Pydantic and FastAPI declarations, dataclass fields, and LangGraph context types stayed where the frameworks use them. HTTP clients and FinBERT kept their necessary state.
+- A read-only SQLite backup from `data/phase4-verification/agent.sqlite3` created `data/phase5-verification/synthesis.sqlite3`. The historical Microsoft run retains the original period. Ollama `0.40.21` used the installed `qwen3:4b-instruct` GGUF `Q4_K_M` weights. [Ollama model](https://ollama.com/library/qwen3:4b-instruct)
+- Historical generation reopens the saved evidence. A fresh optional synthesis path stores evidence first, then requests JSON. Python validates identifiers, copies source URLs and verified statistics, and permits one repair. The selected French report passed on the first final-prompt attempt. The model saw figures under `display_only` and Python attached the statistics. Two claims cited saved evidence. Tesla skipped synthesis. The terminal formatter retrieved capture 11 from port 8000. [Experimental results](RESULTATS_EXPERIMENTAUX.md)
+
+## December 7, 2026 · Phase 6
+
+- Backed up the Phase 5 SQLite database read-only to `data/phase6-verification/dashboard.sqlite3`. English became the default for local generation and the historical French reports preserved their original language and rows.
+- The English synthesis prompt reserves exact figures for backend fields, keeps evidence conditions in the prompt, and constrains citation IDs in the JSON schema. Local generation validated report `67b34978-f110-4122-8e2f-c223506c9306` against the original Microsoft period. Manual inspection documented remaining unsupported interpretations.
+- Built the dark local dashboard with Next.js `16.5.1`, React `19.3.1`, TypeScript `5.9.3`, Tailwind `4.3.3`, Recharts `3.11.3`, Lucide React `1.88.0`, and two components generated through the official shadcn CLI. Production browser testing covered the five routes, real data, responsive layouts and service failures. [Experimental results](RESULTATS_EXPERIMENTAUX.md)
+- Adopted English for technical and academic documentation, screenshots, the final report and the defense presentation. Historical findings and original model output remain attributed to the language and settings of each experiment. [Screenshot index](INDEX_CAPTURES.md)
+
+## December 7, 2026 · Phase 6.1
+
+- Reviewed the existing interface in Edge and recorded a clean baseline. Used a SQLite backup at `data/phase6-1-verification/dashboard.sqlite3` for browser verification and preserved both prior-phase databases.
+- Adopted Motion for React `15.0.1`, `next-themes` `0.4.6`, packaged Geist `1.9.2`, and the official shadcn primitives used by the UI. The sidebar's generated skeleton uses a deterministic width and mobile detection uses `useSyncExternalStore` for React lint and hydration compatibility.
+- Chart fills inherit theme tokens. Loading appears during real pending reads or requests. Submission guards prevent simultaneous requests and the operation timer shows elapsed time. Architecture animations are educational and the historical examples use actual saved evidence. [Architecture](../ARCHITECTURE.md)
+
+## December 7, 2026 · Final architecture figure
+
+- The final report uses capture 08b, rendered from the current compiled LangGraph workflow. It shows evidence preparation, optional local synthesis from a new or saved run, and report validation, repair and finalization. Capture 08 documents the original Phase 4 workflow. [Screenshot index](INDEX_CAPTURES.md#final-architecture--compiled-langgraph-workflow)

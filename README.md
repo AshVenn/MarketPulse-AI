@@ -1,6 +1,6 @@
 # MarketPulse AI
 
-*Agent de veille et de synthèse de sentiment de marché multi-sources.*
+*Multi-source market sentiment monitoring and intelligence agent.*
 
 MarketPulse AI is a project to turn financial news into company-level sentiment signals and evidence-based reports. The backend now collects, filters, deduplicates, and stores company coverage for NVDA, AAPL, MSFT, TSLA, and AMZN.
 
@@ -91,7 +91,7 @@ Invoke-RestMethod "$base/api/sentiment/MSFT/documents?status=scored&limit=10"
 
 `POST /api/analyze/{ticker}?force=true` recomputes eligible records. Each analysis uses stored `sentiment_text` and never starts collection. All three routes accept inclusive `date_from` and `date_to` publication dates. Date filters exclude records with unknown publication dates. The documents route also accepts `source`, `status`, `label`, `limit`, and `offset`. `P(positive) − P(negative)` gives the sentiment score, and the highest class probability gives the model confidence.
 
-The [French results](docs/rapport/RESULTATS_EXPERIMENTAUX.md) describe the real and synthetic experiments. The [capture index](docs/rapport/INDEX_CAPTURES.md) documents the exact database and commands for reproduction.
+The [experimental results](docs/rapport/RESULTATS_EXPERIMENTAUX.md) describe the real and synthetic experiments. The [screenshot index](docs/rapport/INDEX_CAPTURES.md) documents the exact database and commands for reproduction.
 
 ## Run the adaptive workflow
 
@@ -108,7 +108,7 @@ Invoke-RestMethod "$base/api/agent/runs?ticker=MSFT&limit=10&offset=0"
 
 `lookback_days` accepts 1–90 days and `max_documents` accepts 1–50. The window uses publication time when known, then source observation time, then collection time. The limit caps the selected analysis sample and the number of candidates requested from each source per round. The response includes per-round source results, evidence quality, scored headlines, up to three context citations, and the persisted execution trace. The minimum sample uses `MARKETPULSE_SENTIMENT_MIN_SAMPLE`, which defaults to 10. An insufficient sample keeps any real scores and sets `status` to `insufficient_data`. When zero records score, sentiment is null.
 
-Regenerate [the compiled Mermaid diagram](docs/agent-workflow.md) using `.\.venv\Scripts\python.exe -m backend.export_agent_graph`. Open it in VS Code's Markdown preview with `Ctrl+Shift+V`. The [capture index](docs/rapport/INDEX_CAPTURES.md#phase-4--orchestration-agentique) provides the Phase 4 database and reproduction commands. [VS Code Mermaid preview](https://code.visualstudio.com/docs/languages/markdown#_mermaid-diagram-rendering)
+Regenerate [the compiled Mermaid diagram](docs/agent-workflow.md) using `.\.venv\Scripts\python.exe -m backend.export_agent_graph`. Open it in VS Code's Markdown preview with `Ctrl+Shift+V`. The [screenshot index](docs/rapport/INDEX_CAPTURES.md) provides the Phase 4 database and reproduction commands. [VS Code Mermaid preview](https://code.visualstudio.com/docs/languages/markdown#_mermaid-diagram-rendering)
 
 ## Run tests
 
@@ -127,11 +127,68 @@ Use the installed Ollama server on loopback. If it is stopped, set `$env:OLLAMA_
 ```powershell
 $base = 'http://127.0.0.1:8000'
 $runId = '2386bfba-dab9-4b14-8fda-e876f1aa71ad'
-$report = Invoke-RestMethod -Method Post "$base/api/reports/generate/${runId}?language=fr"
+$report = Invoke-RestMethod -Method Post "$base/api/reports/generate/${runId}?language=en"
 Invoke-RestMethod "$base/api/reports/$($report.report_id)"
 Invoke-RestMethod "$base/api/reports?ticker=MSFT&limit=10"
 ```
 
-Use the verified Phase 5 database for the historical run ID. The [capture index](docs/rapport/INDEX_CAPTURES.md#phase-5--synthèse-locale) gives the exact configuration and a compact terminal view. English is selectable with `language=en`. Use `regenerate=true` to create a new version. A fresh agent run can opt into synthesis with `synthesize=true`; standard agent requests keep their original response. Cached-only mode continues to prohibit news collection. The report keeps its own generation and validation statuses and preserves the original run and evidence period.
+Use the Phase 6 database for the dashboard experiment. `MARKETPULSE_REPORT_LANGUAGE` defaults to `en`. `language=fr` remains available for deliberate French generation. Use `regenerate=true` to create a separate version. A fresh agent run can opt into synthesis with `synthesize=true`. Cached-only mode skips news collection. The report keeps separate generation and validation statuses and preserves the saved evidence period.
 
-[Guide de compréhension](docs/GUIDE_COMPREHENSION.md) · [Ordre de lecture du code](docs/ORDRE_LECTURE_CODE.md)
+## Run the English dashboard
+
+Use three PowerShell terminals. Ollama serves `127.0.0.1:11434`, FastAPI uses `127.0.0.1:8000`, and the dashboard opens at `http://localhost:3000`. The dashboard supports saved evidence and explicit bounded collection through the agent form.
+
+**Terminal 1 · Ollama.** Verify the installed server and model. Start the server in this terminal only if it is stopped.
+
+```powershell
+$ollama = (Get-Command ollama -ErrorAction SilentlyContinue).Source
+if (!$ollama) { $ollama = Join-Path $env:LOCALAPPDATA 'Programs/Ollama/ollama.exe' }
+& $ollama --version
+& $ollama list
+try { Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 3 -ErrorAction Stop }
+catch {
+    $env:OLLAMA_NO_CLOUD = '1'
+    & $ollama serve
+}
+```
+
+**Terminal 2 · FastAPI.** From the project root, set the database to the Phase 6 copy. The backup reads Phase 5 in read-only mode. To reproduce on a fresh copy, generate an English report after starting FastAPI and use the returned ID.
+
+```powershell
+$phase6Db = 'data/phase6-verification/dashboard.sqlite3'
+if (!(Test-Path $phase6Db)) {
+    .\.venv\Scripts\python.exe -m backend.verify_finbert copy-database 'data/phase5-verification/synthesis.sqlite3' $phase6Db
+}
+$env:MARKETPULSE_DATABASE_PATH = (Resolve-Path $phase6Db).Path
+$env:MARKETPULSE_REPORT_LANGUAGE = 'en'
+$env:HF_HUB_OFFLINE = '1'
+$env:HF_HUB_DISABLE_TELEMETRY = '1'
+$env:LANGSMITH_TRACING = 'false'
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+**Terminal 3 · Next.js.** Use Node.js 22.18 or newer for the built-in TypeScript tests. Install from the lockfile, then start the loopback development server.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+$env:NEXT_TELEMETRY_DISABLED = '1'
+$env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8000'
+npm.cmd run dev -- --hostname 127.0.0.1 --port 3000
+```
+
+To use the production build, run `npm.cmd run build` and `npm.cmd run start -- --hostname 127.0.0.1 --port 3000` with the same environment. Frontend checks are `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd test`. The browser accepts configured loopback origins. If the dashboard cannot connect, check `/health`, the API URL, and CORS origin. If a port is in use, identify the existing process before starting another server. Use `Ctrl+C` to stop services started in these terminals.
+
+The Phase 6 recorded report is `67b34978-f110-4122-8e2f-c223506c9306`. The original Microsoft run is `2386bfba-dab9-4b14-8fda-e876f1aa71ad`. [Academic screenshots](docs/rapport/INDEX_CAPTURES.md) · [Study guide](docs/GUIDE_COMPREHENSION.md) · [Code reading order](docs/ORDRE_LECTURE_CODE.md)
+
+### Dashboard themes and architecture tour
+
+The header switches among Light, Dark, and System and keeps the choice across visits. Use the sidebar toggle for the compact desktop rail or the mobile navigation sheet. The dashboard uses shadcn controls and page-specific skeletons. It shows elapsed time during a request, then displays the completed trace returned by the backend.
+
+Open `/architecture#langgraph` for the interactive tour. Scroll or use the connected stage buttons, Previous and Next. The LangGraph chapter compares the recorded cached Microsoft path with a possible automatic path. The tour reads saved evidence and preserves the explanations when the backend is unavailable. Motion respects the device's reduced-motion setting. [Architecture](docs/ARCHITECTURE.md) · [Academic screenshots](docs/rapport/INDEX_CAPTURES.md)
+
+## Final academic report and presentation
+
+The provisional report title is *MarketPulse AI: A Multi-Source Agentic System for Financial Sentiment Analysis and Evidence-Grounded Intelligence Generation*. The final report and presentation, including figures, headings, methods and defense preparation, use English. Saved French reports and screenshots remain historical evidence in their original language.
+
+The report will cover research objectives, financial sentiment and related work, architecture, collection and preprocessing, FinBERT classification, deterministic LangGraph routing, local Qwen3 synthesis, evidence validation, the dashboard, experimental methodology, scientific results, limitations, improvements, conclusions, and references. Phase 7 supplies the scientific evaluation before the report and presentation are completed in Phase 8.

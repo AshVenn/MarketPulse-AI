@@ -28,7 +28,7 @@ def prediction_from_probabilities(
         raise ValueError("FinBERT returned an unexpected number of classes")
     by_label = {labels[index]: probability for index, probability in enumerate(probabilities)}
     winner = max(range(len(probabilities)), key=probabilities.__getitem__)
-    # La classe neutre participe à la décision, mais le score compare les deux polarités.
+    # The neutral class can win the prediction. The score compares the two polarities.
     score = by_label["positive"] - by_label["negative"]
     return SentimentPrediction(
         document_id=document_id, predicted_label=labels[winner],
@@ -81,7 +81,7 @@ class FinBERT:
                 batch = inputs[start:start + self.batch_size]
                 encoded = tokenizer([text for _, text in batch], padding=True, truncation=True,
                                     max_length=self.max_tokens, return_tensors="pt")
-                # Softmax transforme les logits en probabilités pour les trois classes.
+                # Softmax converts logits to probabilities for the three classes.
                 logits = model(**encoded).logits
                 probabilities = torch.softmax(logits, dim=-1).tolist()
                 if len(probabilities) != len(batch):

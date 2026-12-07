@@ -15,6 +15,11 @@ __pycache__/
 *.sqlite3-*
 *.db
 *.db-*
+
+# Node and Next.js development artifacts
 node_modules/
 .next/
+*.tsbuildinfo
+.eslintcache
+npm-debug.log*
 

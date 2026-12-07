@@ -9,7 +9,7 @@ from ..report_repository import find_report, save_report
 from ..report_schemas import Report
 from ..services.ollama import OllamaUnavailable, inference_metrics
 from ..services.synthesis import (
-    REPORT_FORMAT, build_prompt, mandatory_limitations, original_limitations, prompt_hash,
+    build_prompt, mandatory_limitations, original_limitations, prompt_hash, synthesis_format,
     validate_synthesis, verified_statistics,
 )
 from .state import NodeTrace, WorkflowContext
@@ -20,7 +20,7 @@ SYNTHESIS_NODES = {"generate_synthesis", "repair_synthesis", "validate_synthesis
 async def request_draft(job, ollama, messages):
     started = perf_counter()
     try:
-        response = await ollama.chat(messages, REPORT_FORMAT)
+        response = await ollama.chat(messages, job["format"])
     except OllamaUnavailable as exc:
         job["errors"].append(str(exc))
         job["status"] = "unavailable" if not job["attempts"] else "failed"
@@ -48,9 +48,10 @@ async def generate_synthesis(state, runtime: Runtime[WorkflowContext]):
 
     try:
         messages, allowed = build_prompt(run, context.language, settings)
-        job.update(messages=messages, allowed=allowed)
+        output_format = synthesis_format(context.language, allowed)
+        job.update(messages=messages, allowed=allowed, format=output_format)
         identity = await context.ollama.model_identity()
-        key = prompt_hash(messages, identity, settings)
+        key = prompt_hash(messages, identity, settings, context.language, output_format)
         job.update(identity=identity, input_hash=key)
         if not context.regenerate:
             job["cached"] = await run_in_threadpool(find_report, context.report_engine, run.run_id, key)
@@ -95,7 +96,7 @@ def validate_output(state, runtime: Runtime[WorkflowContext]):
 async def repair_synthesis(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "repair_synthesis")
     job = state["report_job"]
-    # La réparation repart des preuves et de l'erreur locale, sans réinjecter le brouillon.
+    # Repair starts with the original evidence and validation error, omitting the rejected draft.
     messages = [dict(message) for message in job["messages"]]
     instruction = "\nCorrige ce rejet dans le nouveau JSON : " if runtime.context.language == "fr" else "\nCorrect this rejection in the new JSON: "
     messages[0]["content"] += instruction + job["errors"][-1]

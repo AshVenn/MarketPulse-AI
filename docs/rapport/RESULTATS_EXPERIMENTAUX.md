@@ -78,3 +78,53 @@ Le résultat Microsoft `2386bfba-dab9-4b14-8fda-e876f1aa71ad` a été relu à l'
 Les deux exécutions ont été persistées. L'API a relu leurs traces et filtré l'historique par ticker. La base contenait toujours 23 articles, 24 observations et les cinq mêmes prédictions avec leurs hachages et horodatages d'origine. L'intégrité SQLite a renvoyé `ok` et la vérification des clés étrangères n'a signalé aucune violation.
 
 Les 49 tests automatisés ont réussi en 11,05 s, dont les 41 tests de référence. Les essais contrôlés ont simulé séparément les réponses amont pour vérifier le succès de la collecte, l'échec partiel, le maintien du délai HTTP 429, la seconde recherche par récence et l'arrêt après deux tours. La vérification réelle de cette phase porte sur les chemins en mode cache seul.
+
+## Phase 5 · Régression du backend et synthèse locale
+
+| Étape | Tests backend | Vérifications complémentaires |
+| --- | ---: | --- |
+| Avant la simplification | 49 en 39,02 s | Dépendances cohérentes, Python 3.11.9 |
+| Après la simplification, avant la synthèse | 49 en 12,08 s | OpenAPI identique, six routes de lecture opérationnelles et parcours Microsoft en cache vérifié |
+| Après la synthèse | 64 en 19,69 s | Dépendances cohérentes. Le modèle FinBERT CPU a retrouvé les scores de contrôle `+0,906384`, `−0,966937` et `−0,044890`. |
+
+Le nombre d'annotations d'arguments et de retour dans les fichiers Python backend existants est passé de 339 à 64. Les tests de synthèse simulent les réponses d'Ollama. Les essais suivants ont utilisé le vrai serveur Ollama et la véritable base de preuves historique, copiée avec la fonction de sauvegarde SQLite.
+
+### Matériel et modèle observés
+
+Ollama `0.40.21` a utilisé `qwen3:4b-instruct` avec la quantification GGUF `Q4_K_M`, 4,0 milliards de paramètres et 2 497 293 803 octets sur disque. Le digest local est `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`. Avec 4 096 jetons de contexte actif, `/api/ps` a indiqué 3 534 917 467 octets chargés, dont 2 344 636 907 octets en VRAM, soit environ 66,3 %. Le poste dispose d'un Intel Core i5-11400H, de 15,84 Gio de RAM utilisable et d'une RTX 3050 Ti de 4 Gio. Le modèle était déjà installé. [Fiche et licence du modèle Qwen3](https://ollama.com/library/qwen3:4b-instruct)
+
+### Historique Microsoft et témoin Tesla
+
+La période Microsoft enregistrée va du 19 octobre 2026 à 18:04:43 UTC au 3 décembre 2026 à 18:04:43 UTC. Les chiffres vérifiés proviennent de l'agrégation FinBERT historique. Sur 13 documents, cinq sont admissibles et classés, avec trois négatifs, deux neutres et zéro positif. La moyenne vaut `−0,531804`, la confiance moyenne `0,926455` et la couverture des titres admissibles `100 %`. Les cinq dates de publication sont inconnues. Le statut des preuves reste `insufficient_data`, avec un seuil indicatif de dix titres. La même instance de LangGraph a utilisé les preuves enregistrées sans recollecte, sans recalcul FinBERT et sans reconstruction de la période.
+
+Tesla a retourné une synthèse absente, le statut `skipped`, une validation `not_run`, une moyenne absente et zéro citation. Aucune requête d'inférence n'a été envoyée à Ollama. Le résultat du dernier essai est enregistré sous `136a8f14-006a-443b-990e-730ab5cd25c5`.
+
+### Essais de rédaction
+
+Le premier brouillon local a été rejeté pour ses chiffres dans le texte. La tentative de correction a produit une URL et a également échoué. Deux essais intermédiaires avaient franchi le contrôle de structure antérieur. La relecture a relevé de l'anglais et, dans un essai, une proportion erronée écrite en toutes lettres. Un essai de contrainte par expression régulière dans le schéma Ollama a déclenché une erreur HTTP 500. Le schéma final utilise des bornes simples, et le validateur local contrôle aussi des marqueurs de langue et certains nombres en lettres. Après un rejet, une seule correction repart des preuves et de l'erreur. L'index final des citations est reconstruit à partir des références de chaque constat validé.
+
+### Rapport Microsoft retenu
+
+Le rapport `b08dab40-76ce-40a8-ae32-3aad7e4590e8` a été généré par Qwen3 au premier essai et relu à l'identique via l'API. Une requête sans régénération a rendu le même rapport sans nouvel appel d'inférence. La régénération volontaire a produit un second résultat validé sous `2808cfc0-76b7-4d30-8acf-463bb7924360`.
+
+Résumé généré, reproduit tel quel :
+
+> ton est défavorable, marqué par une répétition des signaux négatifs sur les actions de Microsoft.
+
+- D1. « Un titre souligne une baisse des actions de Microsoft, en lien avec une question sur sa viabilité d'achat actuel. » Le titre interroge l'opportunité d'achat. La tournure « viabilité d'achat » est une reformulation maladroite. [The Motley Fool, via GDELT](https://www.fool.com/investing/2026/11/26/tech-stock-sell-off-down-13-is-microsoft-a-buy-now/?source=iedfolrf0000001)
+- D2. « Un article note que le prix de Microsoft reste en dessous de ses records malgré une hausse du marché technologique. » Le titre cité soutient ce rapprochement. [Foreign Policy Journal, via GDELT](https://www.foreignpolicyjournal.com/2026/11/24/microsoft-nasdaq-msft-stock-price-sits-11-below-record-highs-despite-mondays-nvidia-driven-tech-rally/)
+- Limite générée. « Les titres ne couvrent qu'un petit échantillon de publications, avec une portée limitée en termes de diversité et de profondeur. » Les listes de risques et de facteurs sont vides dans ce rapport.
+
+Les deux URL proviennent des preuves historiques. Les deux identifiants proposés sans constat associé ont été écartés de l'index final. Les statistiques ont été comparées avec le dossier original et les limites obligatoires conservent le manque de dates et la séparation des notices de contexte. La vérification automatique porte sur la structure, les références, les chiffres repérables et des marqueurs de langue. La lecture des deux titres donne un contrôle qualitatif ponctuel. L'évaluation systématique de la fidélité des affirmations est prévue en phase 7.
+
+### Mesures d'inférence réelles
+
+| Essai | Chargement | Évaluation du prompt | Génération | Requête HTTP | Jetons prompt / sortie | Jetons/s | Validation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Premier brouillon à froid, rejeté | 4,422 s | 713,264 ms | 17,014 s | 22,231 s | 807 / 379 | 22,28 | 0,603 ms |
+| Rapport français validé, modèle déjà chargé | 5,114 ms | 717,142 ms | 10,566 s | 11,450 s | 810 / 232 | 21,96 | 0,564 ms |
+| Régénération française validée, modèle déjà chargé | 5,679 ms | 45,236 ms | 14,606 s | 14,687 s | 810 / 295 | 20,20 | 0,347 ms |
+
+Les temps de chargement et de calcul proviennent d'Ollama. La durée HTTP est mesurée par le backend local. Le trajet complet de synthèse a pris respectivement 11,473 s et 14,703 s pour les rapports français validés. La régénération indique 809 jetons de prompt en cache contre trois au rapport retenu. Le brouillon à froid employait un prompt antérieur. Les valeurs décrivent ces essais et la mesure préliminaire de 26,67 jetons/s concerne une génération indépendante.
+
+L'intégrité SQLite des deux bases a renvoyé `ok` et le contrôle des clés étrangères n'a relevé aucune violation. Les 23 articles, les 24 observations, les cinq prédictions et les quatre exécutions historiques ont été comparés ligne à ligne. La copie conserve les exécutions et les rapports supplémentaires de vérification.

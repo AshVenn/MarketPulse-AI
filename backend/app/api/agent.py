@@ -6,15 +6,26 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from ..agents.repository import get_run, list_runs
 from ..agents.schemas import AgentOptions, AgentRun, AgentRunPage
 from ..agents.state import WorkflowContext
+from ..report_schemas import AgentRunWithReport, Language
 from .news import SupportedCompany
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
 
+class AgentRequest(AgentOptions):
+    synthesize: bool = False
+    language: Language = "fr"
+    regenerate: bool = False
+
+
 @router.post("/run/{ticker}", summary="Run the local evidence workflow")
-async def run_agent(request: Request, company: SupportedCompany, options: Annotated[AgentOptions, Query()]) -> AgentRun:
+async def run_agent(request: Request, company: SupportedCompany,
+                    options: Annotated[AgentRequest, Query()]) -> AgentRunWithReport | AgentRun:
     app = request.app.state
-    return await app.agent.run(WorkflowContext(company, app.collection, app.sentiment), options)
+    context = WorkflowContext(company, app.collection, app.sentiment, app.ollama, app.database,
+                              options.language, options.regenerate)
+    original_options = AgentOptions.model_validate(options.model_dump(exclude={"synthesize", "language", "regenerate"}))
+    return await app.agent.run(context, original_options, synthesize=options.synthesize)
 
 
 @router.get("/runs/{run_id}", summary="Read one stored workflow run")

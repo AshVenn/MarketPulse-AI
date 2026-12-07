@@ -1,4 +1,3 @@
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
@@ -9,6 +8,7 @@ from .agents.workflow import AgentWorkflow
 from .api.agent import router as agent_router
 from .api.health import router as health_router
 from .api.news import router as news_router
+from .api.reports import router as reports_router
 from .api.sentiment import router as sentiment_router
 from .collectors.base import SourceHttpClient
 from .collectors.gdelt import GdeltCollector
@@ -20,16 +20,15 @@ from .config import Settings
 from .database import initialize_database
 from .services.collection import CollectionService
 from .services.finbert import FinBERT
+from .services.ollama import OllamaClient
 from .services.sentiment import SentimentService
 
 
-def create_app(
-    settings: Settings | None = None, *, http_transport: httpx.AsyncBaseTransport | None = None
-) -> FastAPI:
+def create_app(settings=None, *, http_transport=None, ollama_transport=None):
     settings = settings if settings is not None else Settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app):
         database = initialize_database(settings.database_path)
         app.state.database = database
         app.state.sentiment = SentimentService(
@@ -41,7 +40,13 @@ def create_app(
                 timeout=httpx.Timeout(settings.collection_timeout_seconds),
                 headers={"User-Agent": settings.collection_user_agent},
                 transport=http_transport,
-            ) as client:
+            ) as client, httpx.AsyncClient(
+                base_url=settings.ollama_base_url,
+                timeout=httpx.Timeout(settings.ollama_timeout_seconds, connect=3),
+                transport=ollama_transport,
+                trust_env=False,
+            ) as ollama_http:
+                app.state.ollama = OllamaClient(ollama_http, settings)
                 app.state.collection = CollectionService(database, [
                     GoogleNewsCollector(), YahooFinanceCollector(),
                     GdeltCollector(SourceHttpClient(client, settings.collection_retries, minimum_interval=5.2)),
@@ -65,6 +70,7 @@ def create_app(
     app.include_router(news_router)
     app.include_router(sentiment_router)
     app.include_router(agent_router)
+    app.include_router(reports_router)
     return app
 
 

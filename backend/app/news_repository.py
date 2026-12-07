@@ -1,11 +1,7 @@
 from collections import defaultdict
-from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import (
-    Column, Connection, Engine, ForeignKey, Integer, MetaData, String, Table, Text,
-    RowMapping, UniqueConstraint, delete, func, insert, or_, select, update,
-)
+from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, Text, UniqueConstraint, delete, func, insert, or_, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from .schemas import NewsDocument, NewsSource, SourceObservation
@@ -14,7 +10,7 @@ from .services.preprocessing import normalize_title
 metadata = MetaData()
 
 
-def observation_columns() -> list[Column]:
+def observation_columns():
     return [
         Column("source", String, nullable=False),
         Column("title", Text, nullable=False),
@@ -46,14 +42,14 @@ observations = Table(
 )
 
 
-def storage_values(document: SourceObservation, *, exclude: set[str]) -> dict:
+def storage_values(document, *, exclude):
     return {
         field: value.isoformat(timespec="microseconds") if isinstance(value, datetime) else value
         for field, value in document.model_dump(exclude=exclude, exclude_computed_fields=True).items()
     }
 
 
-def title_matches(candidate: SourceObservation, incoming: SourceObservation) -> bool:
+def title_matches(candidate, incoming):
     candidate_date = candidate.published_at or candidate.source_seen_at
     incoming_date = incoming.published_at or incoming.source_seen_at
     if candidate_date is not None and incoming_date is not None:
@@ -65,7 +61,7 @@ def title_matches(candidate: SourceObservation, incoming: SourceObservation) -> 
     )
 
 
-def matching_ids(connection: Connection, document: NewsDocument, title_key: str) -> set[str]:
+def matching_ids(connection, document, title_key):
     match = observations.c.canonical_url == document.canonical_url
     if len(title_key.split()) >= 5:
         match = or_(match, observations.c.title_key == title_key)
@@ -80,7 +76,7 @@ def matching_ids(connection: Connection, document: NewsDocument, title_key: str)
     }
 
 
-def article_quality(document: NewsDocument) -> tuple[bool, bool, bool, bool, bool]:
+def article_quality(document):
     return (
         document.sentiment_eligible,
         document.source != NewsSource.GOOGLE_NEWS,
@@ -90,7 +86,7 @@ def article_quality(document: NewsDocument) -> tuple[bool, bool, bool, bool, boo
     )
 
 
-def load_documents(connection: Connection, rows: Sequence[RowMapping]) -> list[NewsDocument]:
+def load_documents(connection, rows):
     if not rows:
         return []
     provenance: dict[str, list[SourceObservation]] = defaultdict(list)
@@ -104,7 +100,7 @@ def load_documents(connection: Connection, rows: Sequence[RowMapping]) -> list[N
     return [NewsDocument(**row, provenance=provenance[row["id"]]) for row in rows]
 
 
-def save_documents(engine: Engine, documents: Sequence[NewsDocument]) -> tuple[list[NewsDocument], int]:
+def save_documents(engine, documents):
     if not documents:
         return [], 0
     seen: set[str] = set()
@@ -163,7 +159,7 @@ def save_documents(engine: Engine, documents: Sequence[NewsDocument]) -> tuple[l
         return load_documents(connection, rows), len(created)
 
 
-def news_order() -> tuple:
+def news_order():
     return (
         func.coalesce(articles.c.published_at, articles.c.source_seen_at, articles.c.collected_at).desc(),
         articles.c.id,
@@ -171,8 +167,8 @@ def news_order() -> tuple:
 
 
 def list_news(
-    engine: Engine, ticker: str, limit: int, offset: int, source: NewsSource | None
-) -> tuple[list[NewsDocument], int]:
+    engine, ticker, limit, offset, source
+):
     filters = [articles.c.ticker == ticker]
     if source is not None:
         filters.append(select(observations.c.id).where(

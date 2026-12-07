@@ -8,7 +8,7 @@ MarketPulse AI is a project to turn financial news into company-level sentiment 
 
 The non-commercial MVP has a $0 budget. The API, LangGraph workflow, SQLite storage, and model inference run locally without subscriptions, commercial LLM API keys, cloud services, or trial credits. The workflow keeps its trace in SQLite. New article collection uses free public RSS feeds and APIs and requires internet access.
 
-`ProsusAI/finbert` runs locally on CPU for English financial sentiment. Ollama and Qwen3 are planned for report synthesis. [Model licenses, hardware, and source terms](docs/ARCHITECTURE.md#models-and-hardware)
+`ProsusAI/finbert` runs locally on CPU for English financial sentiment. Ollama serves `qwen3:4b-instruct` locally for evidence-based report synthesis. [Model licenses, hardware, and source terms](docs/ARCHITECTURE.md#models-and-hardware)
 
 ## Run locally on Windows
 
@@ -119,3 +119,19 @@ Regenerate [the compiled Mermaid diagram](docs/agent-workflow.md) using `.\.venv
 Automated tests use synthetic fixtures and mocked network responses. The Phase 2 progress log includes separately executed live checks and their counts.
 
 [Architecture](docs/ARCHITECTURE.md) · [Progress log](docs/PROGRESS.md)
+
+## Synthesize historical evidence with Ollama
+
+Use the installed Ollama server on loopback. If it is stopped, set `$env:OLLAMA_NO_CLOUD = '1'` and run `ollama serve` in its own PowerShell terminal. `ollama list` should show `qwen3:4b-instruct`. `.env.example` lists the model, temperature, context, output, timeout and concurrency defaults. Use a locally installed model tag for overrides.
+
+```powershell
+$base = 'http://127.0.0.1:8000'
+$runId = '2386bfba-dab9-4b14-8fda-e876f1aa71ad'
+$report = Invoke-RestMethod -Method Post "$base/api/reports/generate/${runId}?language=fr"
+Invoke-RestMethod "$base/api/reports/$($report.report_id)"
+Invoke-RestMethod "$base/api/reports?ticker=MSFT&limit=10"
+```
+
+Use the verified Phase 5 database for the historical run ID. The [capture index](docs/rapport/INDEX_CAPTURES.md#phase-5--synthèse-locale) gives the exact configuration and a compact terminal view. English is selectable with `language=en`. Use `regenerate=true` to create a new version. A fresh agent run can opt into synthesis with `synthesize=true`; standard agent requests keep their original response. Cached-only mode continues to prohibit news collection. The report keeps its own generation and validation statuses and preserves the original run and evidence period.
+
+[Guide de compréhension](docs/GUIDE_COMPREHENSION.md) · [Ordre de lecture du code](docs/ORDRE_LECTURE_CODE.md)

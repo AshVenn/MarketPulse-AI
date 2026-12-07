@@ -8,20 +8,20 @@ from starlette.concurrency import run_in_threadpool
 
 from ..collectors.base import CollectionOptions
 from ..schemas import NewsSource
-from ..sentiment_schemas import SentimentDocument
 from ..services.finbert import ModelUnavailable
 from ..services.sentiment import summarize
 from .repository import save_run
-from .schemas import AgentOptions, AgentRun, CollectionRound, EvidenceDocument, EvidencePackage, EvidenceQuality
+from .schemas import AgentRun, CollectionRound, EvidenceDocument, EvidencePackage, EvidenceQuality
 from .state import AgentState, NodeTrace, WorkflowContext
+from .synthesis_nodes import finalize_report, generate_synthesis, repair_synthesis, route_draft, validate_output
 
 MAX_COLLECTION_ROUNDS = 2
 MAX_CONTEXT_CITATIONS = 3
 
 
 def scoped_records(
-    state: AgentState, context: WorkflowContext, as_of: datetime,
-) -> tuple[list[SentimentDocument], dict[str, int]]:
+    state, context, as_of,
+):
     records = context.sentiment.records(state["ticker"], None, None)
     available = []
     for record in records:
@@ -40,14 +40,18 @@ def scoped_records(
     }
 
 
-def inspect_data(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+def inspect_data(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "inspect_data")
     context = runtime.context
     _, counts = scoped_records(state, context, trace.started_at)
     options = state["request"]
     target = min(context.sentiment.min_sample, options.max_documents)
-    if (options.collection_mode == "automatic" and not state["collection_rounds"] and state["enabled_sources"]
-            and (options.refresh or counts["eligible"] < target)):
+    first_collection_possible = (
+        options.collection_mode == "automatic" and not state["collection_rounds"] and state["enabled_sources"]
+    )
+    needs_collection = options.refresh or counts["eligible"] < target
+    # On interroge les sources seulement si la couverture locale le justifie.
+    if first_collection_possible and needs_collection:
         step = "collect_first"
         reason = "Explicit refresh requested." if options.refresh else f"Only {counts['eligible']} eligible records for a working target of {target}."
     elif counts["scored"] < target and counts["pending"] and not state["model_unavailable"]:
@@ -66,8 +70,8 @@ def inspect_data(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentS
 
 
 async def run_collection(
-    state: AgentState, context: WorkflowContext, *, follow_up: bool,
-) -> AgentState:
+    state, context, *, follow_up,
+):
     trace = NodeTrace(state, "collect_follow_up" if follow_up else "collect")
     options = state["request"]
     sources = [NewsSource.GDELT] if follow_up else state["enabled_sources"]
@@ -93,15 +97,15 @@ async def run_collection(
                                 "new": attempt.new_documents, "sources_with_issues": len(issues)})
 
 
-async def collect(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+async def collect(state, runtime: Runtime[WorkflowContext]):
     return await run_collection(state, runtime.context, follow_up=False)
 
 
-async def collect_follow_up(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+async def collect_follow_up(state, runtime: Runtime[WorkflowContext]):
     return await run_collection(state, runtime.context, follow_up=True)
 
 
-def analyze_sentiment(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+def analyze_sentiment(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "analyze_sentiment")
     records, _ = scoped_records(state, runtime.context, trace.started_at)
     pending = [record for record in records if record.status in {"failed", "unscored"}
@@ -122,7 +126,7 @@ def analyze_sentiment(state: AgentState, runtime: Runtime[WorkflowContext]) -> A
                                 "failed": len(result.failures), "changed": result.skipped_changed})
 
 
-def evidence_document(record: SentimentDocument) -> EvidenceDocument:
+def evidence_document(record):
     doc = record.document
     return EvidenceDocument(
         document_id=doc.id, kind="scored_headline" if record.prediction else "context_only",
@@ -133,7 +137,7 @@ def evidence_document(record: SentimentDocument) -> EvidenceDocument:
     )
 
 
-def aggregate(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+def aggregate(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "aggregate")
     service = runtime.context.sentiment
     records, counts = scoped_records(state, runtime.context, trace.started_at)
@@ -145,13 +149,15 @@ def aggregate(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentStat
                         decision="assess_sample", reason="Aggregate distinct records in the selected period using Phase 3 metrics.")
 
 
-def assess_evidence(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+def assess_evidence(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "assess_evidence")
     sentiment = state["sentiment"]
     minimum = runtime.context.sentiment.min_sample
     options = state["request"]
     rounds = state["collection_rounds"]
-    gdelt = next((item for item in rounds[0].sources if item.source == NewsSource.GDELT), None) if rounds else None
+    gdelt = None
+    if rounds:
+        gdelt = next((item for item in rounds[0].sources if item.source == NewsSource.GDELT), None)
     known_days = [day for day, row in sentiment.by_publication_date.items() if row.scored_documents]
     quality = EvidenceQuality(
         available_documents=state["counts"]["available"], selected_documents=sentiment.total_documents,
@@ -187,7 +193,7 @@ def assess_evidence(state: AgentState, runtime: Runtime[WorkflowContext]) -> Age
     return trace.finish({"quality": quality, "next_step": step}, decision=step, reason=reason)
 
 
-def prepare_evidence(state: AgentState, runtime: Runtime[WorkflowContext]) -> AgentState:
+def prepare_evidence(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "prepare_evidence")
     quality = state["quality"]
     summary = state["sentiment"]
@@ -212,15 +218,44 @@ def prepare_evidence(state: AgentState, runtime: Runtime[WorkflowContext]) -> Ag
                         counts={**state["counts"], "citations": len(evidence.documents)})
 
 
-def next_step(state: AgentState) -> str:
+def next_step(state):
     return state["next_step"]
+
+
+def start_route(state):
+    return "generate_synthesis" if state.get("historical") else "inspect_data"
+
+
+def after_evidence(state):
+    return "persist_evidence" if state.get("synthesize") else END
+
+
+def make_run(state):
+    return AgentRun(
+        run_id=state["run_id"], ticker=state["ticker"], request=state["request"],
+        started_at=state["started_at"], finished_at=state["trace"][-1].finished_at, status=state["status"],
+        collection_rounds=state["collection_rounds"], source_failures=state["source_failures"],
+        evidence_quality=state["quality"], evidence=state["evidence"], warnings=state["warnings"], trace=state["trace"],
+    )
+
+
+async def persist_evidence(state, runtime: Runtime[WorkflowContext]):
+    # Le rapport référence une exécution déjà enregistrée par clé étrangère.
+    run = make_run(state)
+    await run_in_threadpool(save_run, runtime.context.sentiment.engine, run)
+    return {"report_run": run}
 
 
 def build_graph():
     graph = StateGraph(AgentState, context_schema=WorkflowContext)
     for node in (inspect_data, collect, analyze_sentiment, aggregate, assess_evidence, collect_follow_up, prepare_evidence):
         graph.add_node(node.__name__, node)
-    graph.add_edge(START, "inspect_data")
+    graph.add_node("persist_evidence", persist_evidence)
+    graph.add_node("generate_synthesis", generate_synthesis)
+    graph.add_node("validate_synthesis", validate_output)
+    graph.add_node("repair_synthesis", repair_synthesis)
+    graph.add_node("finalize_report", finalize_report)
+    graph.add_conditional_edges(START, start_route, ["inspect_data", "generate_synthesis"])
     graph.add_conditional_edges("inspect_data", next_step, {
         "collect_first": "collect", "score_missing": "analyze_sentiment", "use_stored": "aggregate",
     })
@@ -231,31 +266,42 @@ def build_graph():
         "expand_with_recency": "collect_follow_up", "finalize": "prepare_evidence",
     })
     graph.add_edge("collect_follow_up", "inspect_data")
-    graph.add_edge("prepare_evidence", END)
+    graph.add_conditional_edges("prepare_evidence", after_evidence, ["persist_evidence", END])
+    graph.add_edge("persist_evidence", "generate_synthesis")
+    graph.add_conditional_edges("generate_synthesis", route_draft, ["validate_synthesis", "finalize_report"])
+    graph.add_conditional_edges("validate_synthesis", next_step, ["repair_synthesis", "finalize_report"])
+    graph.add_conditional_edges("repair_synthesis", route_draft, ["validate_synthesis", "finalize_report"])
+    graph.add_edge("finalize_report", END)
     return graph.compile()
 
 
 class AgentWorkflow:
-    def __init__(self) -> None:
+    def __init__(self):
         self.graph = build_graph()
 
-    async def run(self, context: WorkflowContext, options: AgentOptions) -> AgentRun:
+    async def invoke(self, state, context):
+        with tracing_context(enabled=False):
+            return await self.graph.ainvoke(state, {"recursion_limit": 24}, context=context)
+
+    async def synthesize(self, run, context):
+        result = await self.invoke({"historical": True, "run_id": run.run_id, "report_run": run,
+                                    "trace": [], "warnings": []}, context)
+        return result["report"]
+
+    async def run(self, context, options, *, synthesize=False):
         started = datetime.now(UTC)
-        state: AgentState = {
+        state = {
             "run_id": uuid4(), "ticker": context.company.ticker, "started_at": started,
             "period_start": started - timedelta(days=options.lookback_days), "request": options,
             "enabled_sources": context.collection.enabled_sources(context.company), "collection_rounds": [],
             "source_failures": [], "attempted_ids": set(), "analysis_problem": False,
-            "model_unavailable": False, "warnings": [], "trace": [],
+            "model_unavailable": False, "warnings": [], "trace": [], "synthesize": synthesize,
         }
-        with tracing_context(enabled=False):
-            result = await self.graph.ainvoke(state, {"recursion_limit": 20}, context=context)
-        run = AgentRun(
-            run_id=result["run_id"], ticker=result["ticker"], request=options,
-            started_at=started, finished_at=result["trace"][-1].finished_at, status=result["status"],
-            collection_rounds=result["collection_rounds"], source_failures=result["source_failures"],
-            evidence_quality=result["quality"], evidence=result["evidence"], warnings=result["warnings"],
-            trace=result["trace"],
-        )
+        result = await self.invoke(state, context)
+        if synthesize:
+            from ..report_schemas import AgentRunWithReport
+
+            return AgentRunWithReport(**result["report_run"].model_dump(), report=result["report"])
+        run = make_run(result)
         await run_in_threadpool(save_run, context.sentiment.engine, run)
         return run

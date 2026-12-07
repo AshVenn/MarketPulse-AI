@@ -5,7 +5,6 @@ from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from ..companies import Company
 
 TRACKING_PARAMETERS = {"fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "_hsenc", "_hsmi"}
 MARKET_TERMS = re.compile(
@@ -23,29 +22,29 @@ QUOTE_LABEL = re.compile(r"\b(?:stock (?:quote|chart)|share price history|real[-
 
 
 class TextExtractor(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self):
         super().__init__()
         self.parts: list[str] = []
         self.hidden = False
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_starttag(self, tag, attrs):
         if tag in {"script", "style"}:
             self.hidden = True
         if tag in {"br", "div", "li", "p", "td"}:
             self.parts.append(" ")
 
-    def handle_endtag(self, tag: str) -> None:
+    def handle_endtag(self, tag):
         if tag in {"script", "style"}:
             self.hidden = False
         if tag in {"div", "li", "p", "td"}:
             self.parts.append(" ")
 
-    def handle_data(self, data: str) -> None:
+    def handle_data(self, data):
         if not self.hidden:
             self.parts.append(data)
 
 
-def clean_html(value: str | None) -> str:
+def clean_html(value):
     if not value:
         return ""
     parser = TextExtractor()
@@ -54,11 +53,11 @@ def clean_html(value: str | None) -> str:
     return " ".join(unicodedata.normalize("NFKC", "".join(parser.parts)).split())
 
 
-def normalize_title(title: str) -> str:
+def normalize_title(title):
     return title.casefold().translate(str.maketrans("’‘“”–—", "''\"\"--")).strip(" .")
 
 
-def canonicalize_url(url: str) -> str | None:
+def canonicalize_url(url):
     try:
         parts = urlsplit(url.strip())
         host = parts.hostname
@@ -81,7 +80,7 @@ def canonicalize_url(url: str) -> str | None:
     return urlunsplit((parts.scheme, authority, parts.path or "/", urlencode(query), ""))
 
 
-def parse_timestamp(value: str | None) -> datetime | None:
+def parse_timestamp(value):
     if not value:
         return None
     value = value.strip()
@@ -98,17 +97,17 @@ def parse_timestamp(value: str | None) -> datetime | None:
 
 
 def within_lookback(
-    published_at: datetime | None, source_seen_at: datetime | None, now: datetime, days: int
-) -> bool:
+    published_at, source_seen_at, now, days
+):
     timestamp = published_at or source_seen_at
     return timestamp is None or now - timedelta(days=days) <= timestamp <= now + timedelta(minutes=5)
 
 
-def term_pattern(terms: tuple[str, ...]) -> str:
+def term_pattern(terms):
     return r"(?<!\w)(?:" + "|".join(re.escape(term) for term in terms) + r")(?!\w)"
 
 
-def financial_headline(title: str) -> str | None:
+def financial_headline(title):
     if len(re.findall(r"\b\w+\b", title)) < 5 or QUOTE_LABEL.search(title):
         return None
     if MARKET_TERMS.search(title) or BUSINESS_TERMS.search(title):
@@ -116,7 +115,7 @@ def financial_headline(title: str) -> str | None:
     return None
 
 
-def is_relevant(company: Company, title: str, description: str | None) -> bool:
+def is_relevant(company, title, description):
     # Evaluate each field independently so a list of unrelated headlines does not supply context.
     for text in (title, description or ""):
         if company.aliases and re.search(term_pattern(company.aliases), text, re.I):

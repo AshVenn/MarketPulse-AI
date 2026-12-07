@@ -19,7 +19,7 @@ EXAMPLES = [
 ]
 
 
-def copy_database(source: Path, destination: Path) -> None:
+def copy_database(source, destination):
     if destination.exists():
         raise FileExistsError(f"Destination already exists: {destination}")
     source_uri = source.resolve().as_uri() + "?mode=ro"
@@ -32,7 +32,7 @@ def copy_database(source: Path, destination: Path) -> None:
     print(f"Copie SQLite : {destination}")
 
 
-def windows_working_set() -> tuple[float, float] | None:
+def windows_working_set():
     if os.name != "nt":
         return None
     from ctypes import wintypes
@@ -56,7 +56,7 @@ def windows_working_set() -> tuple[float, float] | None:
     return counters.ws / 2**20, counters.peak_ws / 2**20
 
 
-def benchmark(model: FinBERT, load_seconds: float) -> None:
+def benchmark(model, load_seconds):
     inputs = [(str(index), EXAMPLES[index % len(EXAMPLES)][1]) for index in range(model.batch_size)]
     model.predict(inputs)
     samples = []
@@ -76,7 +76,7 @@ def benchmark(model: FinBERT, load_seconds: float) -> None:
         print(f"Memoire residente du processus : {memory[0]:.1f} Mio (pic {memory[1]:.1f} Mio)")
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="mode", required=True)
     for mode in ("model", "synthetic", "benchmark"):

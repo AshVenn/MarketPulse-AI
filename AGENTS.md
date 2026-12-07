@@ -21,13 +21,15 @@ MarketPulse AI is a six-day academic project titled *Agent de veille et de synth
 - Use free public feeds and APIs within their applicable terms and rate limits. Record source failures and show partial coverage when evidence remains. If sources are unavailable, report missing evidence without fabricating records or citations. If Ollama is unavailable, return existing data with a clear synthesis-unavailable status.
 - Document model and weight licenses, source terms and attribution, local hardware requirements, and known limits. Verify CPU-only performance and the smaller-model option during the relevant phases.
 - Work directly in the repository. Prioritize the MVP and keep the code modular, typed, and readable.
+- Prefer ordinary, readable Python and functions for operations without persistent state. Retain annotations needed by FastAPI, Pydantic, LangGraph, or dataclass fields. Avoid premature optimization and keep the code explainable at Master's level.
+- Preserve existing behavior and test assertions. Explain non-obvious AI and business logic with concise French comments and educational documentation. Use English identifiers.
 - Use Windows PowerShell and `.venv/Scripts/python.exe` with Python 3.11. Run pip as `python -m pip`. Verify native dependency imports and leave Windows security settings alone. `sqlite3` and standard Python are fallbacks if native packages become unavailable.
 - Keep credentials in environment variables. Commit only example configuration. Apply appropriate error handling and logging.
 - Avoid destructive operations, authentication, Kubernetes, unnecessary packages, and extra services.
 - Execute and document verification. Record observed results, technical decisions, and blockers in `docs/PROGRESS.md`. Use [the architecture document](docs/ARCHITECTURE.md) for component details.
 - For every completed phase, document actual experimental results and provide exact reproducible commands for only the essential screenshots needed for the final French academic report. Avoid redundant screenshots and never fabricate evidence.
 - Run FinBERT on CPU with pinned local safetensors. Pass only eligible nonempty `sentiment_text` to the classifier and keep SEC EDGAR records context-only.
-- The backend covers ingestion, sentiment analysis, and adaptive rule-based orchestration. Install Ollama and provision synthesis weights during the synthesis phase.
+- The backend covers ingestion, sentiment analysis, adaptive rule-based orchestration, and local synthesis. Reuse the installed Ollama model and historical evidence. Keep verified figures and source URLs under application control.
 
 ## Six-day roadmap
 

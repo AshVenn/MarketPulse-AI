@@ -30,7 +30,7 @@ class SourceObservation(BaseModel):
 
     @field_validator("published_at", "source_seen_at", "collected_at")
     @classmethod
-    def to_utc(cls, value: datetime | None) -> datetime | None:
+    def to_utc(cls, value) -> datetime | None:
         return value.astimezone(UTC) if value is not None else None
 
 

@@ -20,9 +20,13 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class WorkflowContext:
-    company: Company
-    collection: CollectionService
-    sentiment: SentimentService
+    company: Company = None
+    collection: CollectionService = None
+    sentiment: SentimentService = None
+    ollama: object = None
+    report_engine: object = None
+    language: str = "fr"
+    regenerate: bool = False
 
 
 class AgentState(TypedDict, total=False):
@@ -47,19 +51,24 @@ class AgentState(TypedDict, total=False):
     warnings: list[str]
     trace: list[TraceStep]
     status: RunStatus
+    synthesize: bool
+    historical: bool
+    report_run: object
+    report_job: dict
+    report: object
 
 
 class NodeTrace:
-    def __init__(self, state: AgentState, node: str) -> None:
+    def __init__(self, state, node):
         self.state = state
         self.node = node
         self.started_at = datetime.now(UTC)
         self.started_timer = perf_counter()
 
     def finish(
-        self, updates: AgentState, *, decision: str, reason: str,
-        status: str = "ok", warnings: tuple[str, ...] = (), counts: dict[str, int] | None = None,
-    ) -> AgentState:
+        self, updates, *, decision, reason,
+        status = "ok", warnings=(), counts=None,
+    ):
         step = TraceStep(
             node=self.node, started_at=self.started_at, finished_at=datetime.now(UTC),
             duration_ms=round(1000 * (perf_counter() - self.started_timer)), status=status,

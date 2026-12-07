@@ -1,12 +1,11 @@
 import feedparser
 
-from ..companies import Company
 from ..schemas import NewsSource, SourceReport
 from ..services.preprocessing import canonicalize_url
-from .base import CollectionOptions, CollectorResult, RawArticle, SourceError, parsed_result
+from .base import CollectorResult, RawArticle, SourceError, parsed_result
 
 
-def parse_rss(payload: bytes, source: NewsSource, limit: int) -> CollectorResult:
+def parse_rss(payload, source, limit):
     feed = feedparser.parse(payload)
     if not feed.version or (feed.bozo and not feed.entries):
         raise SourceError("Source response is not a usable RSS or Atom feed")
@@ -32,5 +31,5 @@ def parse_rss(payload: bytes, source: NewsSource, limit: int) -> CollectorResult
     return result
 
 
-def disabled_source(source: NewsSource, reason: str) -> CollectorResult:
+def disabled_source(source, reason):
     return CollectorResult(SourceReport(source=source, status="disabled", error=reason))

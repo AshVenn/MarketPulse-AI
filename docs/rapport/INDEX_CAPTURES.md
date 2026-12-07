@@ -68,7 +68,7 @@ La commande réutilise les prédictions déjà présentes sur la copie. Le [rapp
 
 ## Phase 4 · Orchestration agentique
 
-Les deux captures de cette phase doivent être enregistrées dans `docs/rapport/captures/04_orchestration_agentique/`.
+Les deux captures historiques sont conservées dans `docs/rapport/captures/04_orchestration_agentique/`. Le diagramme généré depuis la phase 5 contient aussi la branche optionnelle de synthèse.
 
 | Fichier | Légende |
 | --- | --- |
@@ -118,3 +118,55 @@ La fenêtre de 45 jours est calculée au moment de l'exécution. Le résultat ex
 ```powershell
 Invoke-RestMethod "$base/api/agent/runs/2386bfba-dab9-4b14-8fda-e876f1aa71ad"
 ```
+
+## Phase 5 · Synthèse locale
+
+Dossier `docs/rapport/captures/05_synthese_llm/`.
+
+| Fichier | Légende | État |
+| --- | --- | --- |
+| `10_inference_locale_qwen3.png` | Exécution locale du modèle génératif Qwen3 via Ollama et mesure des performances d'inférence. | Capture préliminaire présente et conservée. |
+| `11_synthese_financiere.png` | Synthèse financière générée automatiquement à partir des résultats de FinBERT et des sources collectées. | À prendre sur le rapport Microsoft enregistré. |
+
+Vérifier le serveur et le modèle dans PowerShell. Si le serveur est arrêté, le démarrer dans ce terminal.
+
+```powershell
+$ollamaExe = (Get-Command ollama -ErrorAction SilentlyContinue).Source
+if (!$ollamaExe) { $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs/Ollama/ollama.exe' }
+& $ollamaExe --version
+& $ollamaExe list
+try {
+    Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 3 -ErrorAction Stop
+} catch {
+    $env:OLLAMA_NO_CLOUD = '1'
+    & $ollamaExe serve
+}
+```
+
+Depuis la racine, ouvrir un autre terminal pour le backend.
+
+```powershell
+$phase5Db = 'data/phase5-verification/synthesis.sqlite3'
+if (!(Test-Path $phase5Db)) {
+    .\.venv\Scripts\python.exe -m backend.verify_finbert copy-database 'data/phase4-verification/agent.sqlite3' $phase5Db
+}
+$env:MARKETPULSE_DATABASE_PATH = (Resolve-Path $phase5Db).Path
+$env:HF_HUB_OFFLINE = '1'
+$env:LANGSMITH_TRACING = 'false'
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Dans un dernier terminal, relire le rapport Microsoft validé pendant l'expérience. Si la base vient d'être copiée, générer d'abord un rapport sur les preuves historiques et vérifier qu'il affiche les états `generated` et `passed`.
+
+```powershell
+$env:PYTHONIOENCODING = 'utf-8'
+.\.venv\Scripts\python.exe -m backend.verify_synthesis --report-id b08dab40-76ce-40a8-ae32-3aad7e4590e8
+```
+
+Pour générer un rapport à partir d'une copie fraîche, utiliser la commande suivante. Le texte peut varier d'une génération à l'autre.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.verify_synthesis --run-id 2386bfba-dab9-4b14-8fda-e876f1aa71ad
+```
+
+Capturer le bloc affichant Microsoft, le modèle et son digest, la période d'origine, le score et sa couverture, le texte français, les références, les limites et la validation. Les mesures de la phase 5 figurent dans le [rapport d'expériences](RESULTATS_EXPERIMENTAUX.md).

@@ -1,21 +1,18 @@
 import logging
 from collections import Counter, defaultdict
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from statistics import mean
 
-from sqlalchemy import Engine
 
 from ..sentiment_repository import analysis_text, read_analysis, save_analysis
-from ..sentiment_schemas import (
-    AnalysisFailure, AnalysisResponse, LabelCounts, LabelPercentages, SentimentDocument,
-    ScoringResult, SentimentMetrics, SentimentPrediction, SentimentSummary,
-)
-from .finbert import MODEL_NAME, FinBERT, ModelUnavailable
+from ..sentiment_schemas import AnalysisFailure, AnalysisResponse, LabelCounts, LabelPercentages, ScoringResult, SentimentMetrics, SentimentSummary
+from .finbert import MODEL_NAME, ModelUnavailable
 
 logger = logging.getLogger(__name__)
 
 
-def metrics(documents: list[SentimentDocument]) -> SentimentMetrics:
+def metrics(documents):
+    """Calcule les moyennes sur les documents scorés et la couverture sur les admissibles."""
     predictions = [record.prediction for record in documents if record.prediction is not None]
     states = Counter(record.status for record in documents)
     eligible = len(documents) - states["context_only"]
@@ -33,8 +30,8 @@ def metrics(documents: list[SentimentDocument]) -> SentimentMetrics:
 
 
 def summarize(
-    ticker: str, records: list[SentimentDocument], revision: str, min_sample: int,
-) -> SentimentSummary:
+    ticker, records, revision, min_sample,
+):
     sources = defaultdict(list)
     publishers = defaultdict(list)
     dates = defaultdict(list)
@@ -67,22 +64,22 @@ def summarize(
 
 
 class SentimentService:
-    def __init__(self, engine: Engine, model: FinBERT, min_sample: int) -> None:
+    def __init__(self, engine, model, min_sample):
         self.engine = engine
         self.model = model
         self.min_sample = min_sample
 
-    def records(self, ticker: str, date_from: date | None, date_to: date | None) -> list[SentimentDocument]:
+    def records(self, ticker, date_from, date_to):
         return read_analysis(self.engine, ticker, self.model.revision, self.model.max_tokens, date_from, date_to)
 
-    def summary(self, ticker: str, date_from: date | None, date_to: date | None) -> SentimentSummary:
+    def summary(self, ticker, date_from, date_to):
         return summarize(ticker, self.records(ticker, date_from, date_to), self.model.revision, self.min_sample)
 
-    def analyze(self, ticker: str, date_from: date | None, date_to: date | None, force: bool) -> AnalysisResponse:
+    def analyze(self, ticker, date_from, date_to, force):
         result = self.score_records(ticker, self.records(ticker, date_from, date_to), force=force)
         return AnalysisResponse(**result.model_dump(), summary=self.summary(ticker, date_from, date_to))
 
-    def score_records(self, ticker: str, records: list[SentimentDocument], *, force: bool = False) -> ScoringResult:
+    def score_records(self, ticker, records, *, force=False):
         inputs = {}
         skipped_cached = skipped_context_only = 0
         for record in records:
@@ -90,12 +87,13 @@ class SentimentService:
             if text is None:
                 skipped_context_only += 1
             elif record.prediction is not None and not force:
+                # Le dépôt vérifie déjà le texte, la version du modèle et la limite de jetons.
                 skipped_cached += 1
             else:
                 inputs[record.document.id] = text
 
         items = list(inputs.items())
-        outcomes: list[SentimentPrediction | AnalysisFailure] = []
+        outcomes = []
         for start in range(0, len(items), self.model.batch_size):
             batch = items[start:start + self.model.batch_size]
             try:

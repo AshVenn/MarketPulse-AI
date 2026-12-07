@@ -13,13 +13,13 @@ class Company(BaseModel):
 
     @field_validator("aliases", "product_aliases", "context_terms", "excluded_phrases", "search_terms")
     @classmethod
-    def normalize_terms(cls, terms: tuple[str, ...]) -> tuple[str, ...]:
+    def normalize_terms(cls, terms):
         if any(not term.strip() or '"' in term for term in terms):
             raise ValueError("Company terms must be nonempty and must omit double quotes")
         return tuple(term.strip() for term in terms)
 
 
-def default_companies() -> list[Company]:
+def default_companies():
     return [
         Company(
             ticker="NVDA", name="NVIDIA", aliases=("Nvidia Corporation",),
@@ -58,13 +58,13 @@ def default_companies() -> list[Company]:
 
 
 class CompanyRegistry:
-    def __init__(self, companies: list[Company]) -> None:
+    def __init__(self, companies):
         self._companies = {company.ticker: company for company in companies}
         if len(self._companies) != len(companies):
             raise ValueError("Company tickers must be unique")
 
-    def list(self) -> list[Company]:
+    def list(self):
         return list(self._companies.values())
 
-    def get(self, ticker: str) -> Company | None:
+    def get(self, ticker):
         return self._companies.get(ticker.strip().upper())

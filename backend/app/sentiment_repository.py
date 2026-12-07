@@ -1,7 +1,6 @@
-from datetime import date, datetime
 from hashlib import sha256
 
-from sqlalchemy import Column, Engine, Float, ForeignKey, Integer, String, Table, select
+from sqlalchemy import Column, Float, ForeignKey, Integer, String, Table, select
 from sqlalchemy.dialects.sqlite import insert
 
 from .news_repository import articles, load_documents, metadata, news_order
@@ -27,21 +26,22 @@ attempts = Table(
 )
 
 
-def analysis_text(document: NewsDocument) -> str | None:
+def analysis_text(document):
+    """Sélectionne le texte exact à scorer. Les notices SEC servent de contexte."""
     if document.source == NewsSource.SEC_EDGAR or not document.sentiment_eligible:
         return None
     text = document.sentiment_text
     return text if text and text.strip() else None
 
 
-def hash_text(text: str) -> str:
+def hash_text(text):
     return sha256(text.encode("utf-8")).hexdigest()
 
 
 def read_analysis(
-    engine: Engine, ticker: str, revision: str, max_tokens: int,
-    date_from: date | None, date_to: date | None,
-) -> list[SentimentDocument]:
+    engine, ticker, revision, max_tokens,
+    date_from, date_to,
+):
     statement = select(articles).where(articles.c.ticker == ticker)
     if date_from is not None:
         statement = statement.where(articles.c.published_at >= date_from.isoformat())
@@ -75,9 +75,9 @@ def read_analysis(
 
 
 def save_analysis(
-    engine: Engine, inputs: dict[str, str], outcomes: list[SentimentPrediction | AnalysisFailure],
-    revision: str, max_tokens: int, analyzed_at: datetime, force: bool,
-) -> tuple[list[SentimentPrediction], list[AnalysisFailure], int, int]:
+    engine, inputs, outcomes,
+    revision, max_tokens, analyzed_at, force,
+):
     predictions, failures = [], []
     changed = cached = 0
     if not outcomes:

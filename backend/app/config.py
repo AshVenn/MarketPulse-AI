@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,8 +32,24 @@ class Settings(BaseSettings):
     finbert_batch_size: int = Field(default=8, ge=1, le=64)
     finbert_max_tokens: int = Field(default=128, ge=8, le=512)
     sentiment_min_sample: int = Field(default=10, ge=1)
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3:4b-instruct"
+    ollama_temperature: float = Field(default=0.2, ge=0, le=2)
+    ollama_num_ctx: int = Field(default=4096, ge=1024)
+    ollama_num_predict: int = Field(default=512, ge=64)
+    ollama_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    ollama_concurrency: int = Field(default=1, ge=1, le=4)
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def local_ollama_url(cls, value):
+        url = urlsplit(value)
+        if (url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or url.username is not None or url.query or url.fragment or url.path not in {"", "/"}):
+            raise ValueError("Ollama requires a loopback HTTP URL")
+        return value.rstrip("/")
 
     @field_validator("database_path")
     @classmethod
-    def resolve_database_path(cls, path: Path) -> Path:
+    def resolve_database_path(cls, path):
         return PROJECT_ROOT / path

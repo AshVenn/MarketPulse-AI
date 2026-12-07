@@ -36,7 +36,7 @@ SQLite initializes `articles` and `article_observations` at startup. Each write 
 2. Functions in `services/` filter coverage by company, deduplicate articles, and run `ProsusAI/finbert` locally through Transformers and PyTorch. Persist articles and predictions in SQLite so aggregate results can be reconstructed.
 3. Aggregate predictions across company, date, and source. Retain article-level evidence and distinguish opposing sentiment from conflicting factual claims.
 4. The open-source LangGraph library coordinates retrieval, scoring, aggregation, and preparation of structured evidence in `agents/`. The workflow branches on coverage and source availability. [LangGraph MIT license](https://github.com/langchain-ai/langgraph/blob/main/LICENSE)
-5. Ollama serves a local model on loopback and generates reports from evidence supplied by the workflow. Validate references against the retrieved articles before exposing the report and source links through the API.
+5. Ollama serves Qwen3 on loopback. The optional report branch uses evidence from a saved run and resolves validated citation IDs to stored URLs.
 6. A Next.js dashboard consumes the API and presents sentiment history, source coverage, and cited reports. Evaluate labeled sentiment predictions and inspect report claims for citation validity and evidentiary support.
 
 ## Phase 3 local sentiment
@@ -61,7 +61,7 @@ The sentiment service accepts eligible nonempty `sentiment_text` and excludes ED
 | `collect_follow_up` | Query only GDELT with the same company terms and period ranked by recency, then inspect again. |
 | `prepare_evidence` | Package the aggregate, citations and limitations. Mark the run `insufficient_data` below the configured sample threshold, `partial` when coverage meets that threshold but an operational issue occurred, and `completed` otherwise. |
 
-Cached-only mode makes zero collection requests. Automatic runs have a two-round ceiling and a LangGraph recursion limit of 20. HTTP pacing, timeouts, and transient retry budgets remain in the source clients. HTTP 429 ends the agent's current source attempt immediately, applies the cooldown or `Retry-After`, and suppresses any GDELT follow-up in that run. The SEC channel supplies contextual metadata. Source diversity and opposing labels describe the evidence sample and do not establish reliability or factual contradiction.
+Cached-only mode makes zero collection requests. Automatic runs have a two-round ceiling and the combined graph has a LangGraph recursion limit of 24. HTTP pacing, timeouts, and transient retry budgets remain in the source clients. HTTP 429 ends the agent's current source attempt immediately, applies the cooldown or `Retry-After`, and suppresses any GDELT follow-up in that run. The SEC channel supplies contextual metadata. Source diversity and opposing labels describe the evidence sample and do not establish reliability or factual contradiction.
 
 The API awaits the graph in the request. HTTP collectors are async, and synchronous SQLite and CPU nodes execute through worker threads. `agent_runs` stores a UUID, ticker, start time, request, aggregate, short evidence records, warnings and timed node traces in a single local SQLite transaction. Trace entries include node timing, decision, reason, counts and errors. `GET /api/agent/runs/{run_id}` retrieves the full snapshot. `GET /api/agent/runs` returns paginated headers with an optional ticker filter. LangSmith tracing is explicitly disabled during execution.
 
@@ -77,9 +77,19 @@ Plan for CPU-only inference on the Windows development machine, with GPU acceler
 
 ## Local model configuration and telemetry
 
-In the synthesis phase, add `MARKETPULSE_OLLAMA_MODEL` with default `qwen3:4b-instruct`, and `MARKETPULSE_OLLAMA_BASE_URL` with default `http://127.0.0.1:11434`. Keep inference on loopback and set `OLLAMA_NO_CLOUD=1` in the Ollama process environment. FinBERT uses its pinned local cache snapshot and disables Hugging Face telemetry. [Ollama local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+`MARKETPULSE_OLLAMA_MODEL` defaults to `qwen3:4b-instruct`, and `MARKETPULSE_OLLAMA_BASE_URL` defaults to `http://127.0.0.1:11434`. The HTTP client accepts a loopback base URL and uses an installed model. Set `OLLAMA_NO_CLOUD=1` in the Ollama process environment. FinBERT uses its pinned local cache snapshot and disables Hugging Face telemetry. [Ollama local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 Use local logs and no LangSmith credentials. Set `LANGSMITH_TRACING=false` for workflow runs, `HF_HUB_DISABLE_TELEMETRY=1` for model setup and inference, and `NEXT_TELEMETRY_DISABLED=1` for dashboard commands when those components are introduced. Disable any other optional external telemetry the selected dependencies expose. [LangSmith tracing settings](https://docs.langchain.com/langsmith/trace-without-env-vars) · [Hugging Face telemetry settings](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfhubdisabletelemetry) · [Next.js telemetry](https://nextjs.org/telemetry)
+
+## Phase 5 local report synthesis
+
+The backend keeps its collection, sentiment, orchestration, and API modules. Ordinary Python functions implement the transformations. FastAPI and Pydantic retain public request and response declarations, dataclasses keep meaningful fields, and LangGraph retains its state keys and runtime context annotation for injection.
+
+The compiled graph can enter synthesis from a historical run or after persisting a new run requested with `synthesize=true`. `generate_synthesis` prepares the request, checks the local model digest, and looks up a matching report. `validate_synthesis` checks the draft and allows a single repair before finalization. Empty scored evidence yields a saved skipped report. The async HTTP client uses one generation slot by default, a short connection timeout, no streaming, and `think=false`. [Ollama chat API](https://docs.ollama.com/api/chat)
+
+The system message defines the task and the user message contains untrusted evidence JSON. A conservative byte budget preserves limitations and reserves space for repair and generation. Evidence IDs map to the specific documents supplied to the model. Validation rejects malformed or truncated drafts, unknown IDs, inconsistent citation lists, URLs, and generated numeric prose. Python attaches original evidence limitations, exact aggregate statistics, and citation URLs. These controls verify structure and reference identity. Assessing whether a claim is supported by a title requires human review.
+
+`reports` stores a SQLite result snapshot and references `agent_runs.run_id`. The reuse key includes the prompt, model digest, and generation settings. A forced request adds a new report. Ollama failures are returned as synthesis status while the original run, aggregate, and documents remain readable.
 
 ## Public sources and failure handling
 

@@ -1,9 +1,8 @@
 import re
 
-from ..companies import Company
 from ..schemas import NewsSource
 from ..services.preprocessing import canonicalize_url
-from .base import CollectionOptions, CollectorResult, RawArticle, SourceError, SourceHttpClient, parsed_result
+from .base import RawArticle, SourceError, parsed_result
 
 
 class GdeltCollector:
@@ -11,10 +10,10 @@ class GdeltCollector:
     enabled = True
     endpoint = "https://api.gdeltproject.org/api/v2/doc/doc"
 
-    def __init__(self, http: SourceHttpClient) -> None:
+    def __init__(self, http):
         self._http = http
 
-    async def collect(self, company: Company, options: CollectionOptions) -> CollectorResult:
+    async def collect(self, company, options):
         terms = [term if re.fullmatch(r"[\w.-]+", term) else f'"{term}"' for term in company.search_terms]
         query = f"({' OR '.join(terms)})" if len(terms) > 1 else terms[0]
         response = await self._http.get(self.endpoint, {
@@ -33,7 +32,7 @@ class GdeltCollector:
             raise SourceError("GDELT returned an invalid JSON response") from exc
         return self.parse(data, options.limit)
 
-    def parse(self, data: object, limit: int) -> CollectorResult:
+    def parse(self, data, limit):
         if data == {}:
             return parsed_result(self.source, [], 0)
         if not isinstance(data, dict) or not isinstance(data.get("articles"), list):

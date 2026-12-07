@@ -3,12 +3,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from time import monotonic
-from typing import Literal, Protocol
+from typing import Literal
 
 import httpx
 
-from ..companies import Company
-from ..schemas import NewsSource, SourceReport
+from ..schemas import SourceReport
 
 
 @dataclass(frozen=True)
@@ -35,23 +34,16 @@ class CollectorResult:
     articles: list[RawArticle] = field(default_factory=list)
 
 
-class Collector(Protocol):
-    source: NewsSource
-    enabled: bool
-
-    async def collect(self, company: Company, options: CollectionOptions) -> CollectorResult: ...
-
-
 class SourceError(Exception):
-    def __init__(self, message: str, http_status: int | None = None, retry_after_seconds: float | None = None) -> None:
+    def __init__(self, message, http_status=None, retry_after_seconds=None):
         super().__init__(message)
         self.http_status = http_status
         self.retry_after_seconds = retry_after_seconds
 
 
 def parsed_result(
-    source: NewsSource, articles: list[RawArticle], retrieved: int
-) -> CollectorResult:
+    source, articles, retrieved
+):
     malformed = retrieved - len(articles)
     if malformed:
         status = "partial" if articles else "error"
@@ -65,7 +57,7 @@ def parsed_result(
     ), articles)
 
 
-def retry_after_seconds(value: str | None) -> float:
+def retry_after_seconds(value):
     if not value:
         return 0.0
     try:
@@ -77,7 +69,7 @@ def retry_after_seconds(value: str | None) -> float:
 
 
 class SourceHttpClient:
-    def __init__(self, client: httpx.AsyncClient, retries: int, minimum_interval: float) -> None:
+    def __init__(self, client, retries, minimum_interval):
         self._client = client
         self._retries = retries
         self._interval = minimum_interval
@@ -86,8 +78,8 @@ class SourceHttpClient:
         self._lock = asyncio.Lock()
 
     async def get(
-        self, url: str, params: dict[str, str], accept: str, *, stop_on_rate_limit: bool = False,
-    ) -> httpx.Response:
+        self, url, params, accept, *, stop_on_rate_limit=False,
+    ):
         async with self._lock:
             for attempt in range(self._retries + 1):
                 now = monotonic()

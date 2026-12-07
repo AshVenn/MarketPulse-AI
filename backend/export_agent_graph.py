@@ -4,7 +4,7 @@ from .app.agents.workflow import build_graph
 from .app.config import PROJECT_ROOT
 
 
-def main() -> None:
+def main():
     diagram = build_graph().get_graph().draw_mermaid()
     output = PROJECT_ROOT / "docs" / "agent-workflow.md"
     output.write_text(f"# Graphe d'orchestration MarketPulse AI\n\n```mermaid\n{diagram.rstrip()}\n```\n", encoding="utf-8")

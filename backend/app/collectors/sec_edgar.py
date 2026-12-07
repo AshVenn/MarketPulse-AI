@@ -1,8 +1,7 @@
 import re
 
-from ..companies import Company
 from ..schemas import NewsSource, SourceReport
-from .base import CollectionOptions, CollectorResult, RawArticle, SourceError, SourceHttpClient, parsed_result
+from .base import CollectorResult, RawArticle, SourceError, parsed_result
 
 FORMS = {"8-K", "8-K/A", "10-Q", "10-Q/A", "10-K", "10-K/A", "6-K", "6-K/A", "20-F", "20-F/A"}
 
@@ -12,10 +11,10 @@ class SecEdgarCollector:
     enabled = True
     endpoint = "https://data.sec.gov/submissions"
 
-    def __init__(self, http: SourceHttpClient) -> None:
+    def __init__(self, http):
         self._http = http
 
-    async def collect(self, company: Company, options: CollectionOptions) -> CollectorResult:
+    async def collect(self, company, options):
         if company.sec_cik is None:
             return CollectorResult(SourceReport(source=self.source, status="disabled", error="Company has no SEC CIK"))
         response = await self._http.get(f"{self.endpoint}/CIK{company.sec_cik}.json", {}, "application/json",
@@ -26,7 +25,7 @@ class SecEdgarCollector:
             raise SourceError("SEC EDGAR returned an invalid JSON response") from exc
         return self.parse(data, company, options.limit)
 
-    def parse(self, data: object, company: Company, limit: int) -> CollectorResult:
+    def parse(self, data, company, limit):
         if not isinstance(data, dict) or str(data.get("cik", "")).zfill(10) != company.sec_cik:
             raise SourceError("SEC EDGAR response is missing the requested CIK")
         filings = data.get("filings")

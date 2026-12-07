@@ -1,15 +1,12 @@
 import asyncio
 import logging
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from hashlib import sha256
 from time import perf_counter
 
-from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
-from ..collectors.base import CollectionOptions, Collector, CollectorResult, RawArticle, SourceError
-from ..companies import Company
+from ..collectors.base import CollectorResult, SourceError
 from ..news_repository import save_documents
 from ..schemas import CollectionResponse, CollectionStats, NewsDocument, NewsSource, SourceReport
 from .preprocessing import canonicalize_url, clean_html, is_relevant, parse_timestamp, within_lookback
@@ -18,8 +15,8 @@ logger = logging.getLogger(__name__)
 
 
 def normalize_article(
-    article: RawArticle, company: Company, source: NewsSource, collected_at: datetime
-) -> NewsDocument | None:
+    article, company, source, collected_at
+):
     title = clean_html(article.title)
     url = article.url.strip()
     canonical_url = canonicalize_url(url)
@@ -42,8 +39,8 @@ def normalize_article(
 
 
 async def collect_source(
-    collector: Collector, company: Company, options: CollectionOptions
-) -> CollectorResult:
+    collector, company, options
+):
     try:
         return await collector.collect(company, options)
     except SourceError as exc:
@@ -57,22 +54,22 @@ async def collect_source(
 
 
 class CollectionService:
-    def __init__(self, database: Engine, collectors: Sequence[Collector]) -> None:
+    def __init__(self, database, collectors):
         self._database = database
         self._collectors = collectors
 
-    def enabled_sources(self, company: Company) -> list[NewsSource]:
+    def enabled_sources(self, company):
         return [collector.source for collector in self._collectors if collector.enabled
                 and (collector.source != NewsSource.SEC_EDGAR or company.sec_cik is not None)]
 
     async def collect(
-        self, company: Company, options: CollectionOptions, *, sources: Sequence[NewsSource] | None = None,
-    ) -> CollectionResponse:
+        self, company, options, *, sources=None,
+    ):
         start = perf_counter()
-        batches = await asyncio.gather(*(
-            collect_source(collector, company, options) for collector in self._collectors
-            if sources is None or (collector.enabled and collector.source in sources)
-        ))
+        collectors = self._collectors
+        if sources is not None:
+            collectors = [item for item in collectors if item.enabled and item.source in sources]
+        batches = await asyncio.gather(*(collect_source(item, company, options) for item in collectors))
         collected_at = datetime.now(UTC)
         relevant = []
         reports = []

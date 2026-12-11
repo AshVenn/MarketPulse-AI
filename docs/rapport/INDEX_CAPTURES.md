@@ -124,3 +124,18 @@ The four images show the current navy and blue branding in **Light** at 100% zoo
 | `13_agent_execution.png` · [Historical Microsoft run](http://localhost:3000/agent?ticker=MSFT&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1070. Keep the selected saved run. Include the evidence period, status, coverage, warnings and four recorded decision nodes. | Interactive agent execution interface displaying recorded LangGraph nodes, conditional routing decisions and evidence limitations. |
 | `14_financial_report.png` · [English Microsoft report](http://localhost:3000/reports?ticker=MSFT&report=67b34978-f110-4122-8e2f-c223506c9306&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1530. Scroll to the report header and open Generation and validation details. Include verified indicators, English findings, sources and limitations. Keep report history and generation controls outside the crop. | Qwen3-generated financial intelligence report displaying verified sentiment indicators, evidence citations and analytical limitations. |
 | `15_architecture_storytelling.png` · [LangGraph chapter](http://localhost:3000/architecture#langgraph) | 1440 × 700. Wait for the LangGraph node to highlight, keep Cached only selected, and capture the sticky diagram, chapter progress, technical explanation and recorded Microsoft route. | Interactive architecture storytelling interface illustrating the flow of financial evidence through the MarketPulse AI processing pipeline. |
+
+## Phase 7 · Scientific figures
+
+From the repository root, regenerate the three original figures from saved experiment metrics with `.\.venv\Scripts\python.exe -m evaluation.generate_figures`. Reproduce the factual-grounding figure from the completed annotation metrics with `.\.venv\Scripts\python.exe -m evaluation.generate_figures --factual-grounding-only`. [Inputs and commands](../../evaluation/README.md) · [Results and limitations](../../evaluation/RESULTS.md)
+
+| Experiment and file path | English academic caption | Scope |
+| --- | --- | --- |
+| A · `data/phase7-evaluation/figures/finbert_confusion_matrix.png` | Confusion matrix of FinBERT financial sentiment classification on the selected single-entity SEntFiN evaluation sample. | 200 stratified external headlines. Entity-level reference and headline-level prediction can differ. |
+| C · `data/phase7-evaluation/figures/qwen3_validation_outcomes.png` | Observed validation outcomes of local Qwen3 financial synthesis under the existing evidence-grounded generation and bounded repair configuration. | Five runs on the same frozen evidence. The counts describe structural validation. |
+| C · `data/phase7-evaluation/figures/qwen3_factual_grounding.png` | AI-assisted human factual-grounding judgments for 15 Qwen3 claim entries citing three unique headlines. | Includes accepted and rejected outputs and repeated claims. Percentages describe the reviewed entries. |
+| D · `data/phase7-evaluation/figures/cache_performance_comparison.png` | Measured execution latency for new AI computation and cached-result reuse under controlled local evaluation conditions. | Three FinBERT comparisons and three report cache hits. The Qwen3 new-generation panel uses one accepted report and excludes four failed runs. |
+
+## Phase 7.1 · Source feasibility evidence
+
+The access review ended before live X collection. The evidence for this phase is the written access decision, upstream fixture checks and cached-source baseline. [Phase 7.1 feasibility record](PHASE_7_1_SOURCE_FEASIBILITY.md)

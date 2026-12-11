@@ -187,8 +187,16 @@ The header switches among Light, Dark, and System and keeps the choice across vi
 
 Open `/architecture#langgraph` for the interactive tour. Scroll or use the connected stage buttons, Previous and Next. The LangGraph chapter compares the recorded cached Microsoft path with a possible automatic path. The tour reads saved evidence and preserves the explanations when the backend is unavailable. Motion respects the device's reduced-motion setting. [Architecture](docs/ARCHITECTURE.md) · [Academic screenshots](docs/rapport/INDEX_CAPTURES.md)
 
+## Phase 7 scientific evaluation
+
+Phase 7 is complete. It covers the pinned SEntFiN sample, five LangGraph scenarios, five real local Qwen3 generation requests, matched cache timings and an AI-assisted human review of 15 claims. The review found ten supported, four partially supported and one unsupported claim. The scripts keep the Phase 6 database read-only and store artifacts under `data/phase7-evaluation/`. [Commands and annotation instructions](evaluation/README.md) · [Measured results](evaluation/RESULTS.md) · [Defense preparation](docs/DEFENSE_PREPARATION.md)
+
+## Phase 7.1 source feasibility
+
+Twitter/X publisher posts were evaluated as a possible source of dated financial evidence. X's permission requirement prevented a live Selenium trial, and the source is unavailable in MarketPulse AI. The current workflow continues with GDELT and SEC EDGAR. [Feasibility results and offline verification commands](docs/rapport/PHASE_7_1_SOURCE_FEASIBILITY.md)
+
 ## Final academic report and presentation
 
 The provisional report title is *MarketPulse AI: A Multi-Source Agentic System for Financial Sentiment Analysis and Evidence-Grounded Intelligence Generation*. The final report and presentation, including figures, headings, methods and defense preparation, use English. Saved French reports and screenshots remain historical evidence in their original language.
 
-The report will cover research objectives, financial sentiment and related work, architecture, collection and preprocessing, FinBERT classification, deterministic LangGraph routing, local Qwen3 synthesis, evidence validation, the dashboard, experimental methodology, scientific results, limitations, improvements, conclusions, and references. Phase 7 supplies the scientific evaluation before the report and presentation are completed in Phase 8.
+The report will cover research objectives, financial sentiment and related work, architecture, collection and preprocessing, FinBERT classification, deterministic LangGraph routing, local Qwen3 synthesis, evidence validation, the dashboard, experimental methodology, scientific results, limitations, improvements, conclusions, and references. Phase 8 is ready to begin with the completed Phase 7 evaluation.

@@ -35,6 +35,8 @@ Start with the evidence and follow it through storage, generation, and presentat
 
 ## Verification and testing
 
+For the Phase 7.1 access decision and offline verifier, see the [Twitter/X source feasibility record](rapport/PHASE_7_1_SOURCE_FEASIBILITY.md). The production collector reading order remains GDELT and SEC EDGAR.
+
 - `backend/tests/test_agent.py` and `backend/tests/test_reports.py` exercise workflow routing and report validation with controlled HTTP and model replies.
 - `backend/verify_finbert.py` reproduces the CPU experiments and read-only SQLite backup. `backend/verify_synthesis.py` displays stored or newly generated reports.
 - `frontend/tests/presentation.test.mjs` checks presentation boundaries. Compare automated checks with the real API, model, and browser experiments in [the results](rapport/RESULTATS_EXPERIMENTAUX.md).

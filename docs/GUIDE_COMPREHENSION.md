@@ -8,6 +8,8 @@ MarketPulse AI tracks company coverage, classifies the tone of financial headlin
 
 `collectors/gdelt.py` searches for company headlines and links. `collectors/sec_edgar.py` obtains official filing metadata, kept as context. Google News and Yahoo Finance adapters remain disabled. `SourceHttpClient.get` in `collectors/base.py` controls delays, cadence, and retries. HTTP 429 applies the source cooldown or the application fallback. The agent can continue with evidence from available sources.
 
+Phase 7.1 investigated Twitter/X as a way to add dated publisher evidence. The scraper read publication time in an offline fixture, but access authorization blocked a live trial. A future post source should filter on its original publication timestamp in UTC, exclude undated posts and retain provenance without double-counting repeated coverage. [Feasibility record](rapport/PHASE_7_1_SOURCE_FEASIBILITY.md)
+
 `normalize_article` in `services/collection.py` cleans HTML, normalizes times, and canonicalizes URLs using `services/preprocessing.py`. It checks the collection period and company-specific relevance. `news_repository.py` deduplicates documents and preserves their source observations separately. Only eligible financial text reaches FinBERT, and `sentiment_repository.analysis_text` excludes SEC metadata. Provenance connects each document to its channel, publisher, and original URL. Observation time and publication time have separate fields.
 
 ## 3. FinBERT classification
@@ -77,7 +79,14 @@ App Router maps `app/page.tsx`, `app/news/page.tsx`, `app/agent/page.tsx`, `app/
 
 ## 10. Testing and scientific limits
 
-Unit tests exercise metrics, filtering, and validation. Integration tests run FastAPI and SQLite with controlled HTTP and model responses. Live verification uses installed FinBERT weights, the local Qwen3 server, and a copied database. Browser tests check that returned records and workflow results reach the visible dashboard. Database integrity checks cover preservation and foreign keys. Structural validation, classification confidence, and correct UI behavior are software properties. Phase 7 will score sentiment against labeled data and review claim support through a separate scientific protocol.
+Unit tests exercise metrics, filtering, and validation. Integration tests run FastAPI and SQLite with controlled HTTP and model responses. Real inference uses installed FinBERT weights and the local Qwen3 server. Browser tests check that API records reach the dashboard. Phase 7 used 200 human-labeled SEntFiN headlines, five routing scenarios, five real Qwen3 report requests and a completed AI-assisted human review of 15 generated claim entries. [Phase 7 results](../evaluation/RESULTS.md)
+
+- **Accuracy** is the proportion of all predictions that match the reference labels. **Precision** for a class is the fraction of predictions of that class that are correct. **Recall** is the fraction of reference examples of that class found by the classifier.
+- **F1** is the harmonic mean of precision and recall. Macro F1 averages the three class F1 values equally. A **confusion matrix** shows reference labels by row and predictions by column. Diagonal cells are correct and off-diagonal cells show the kinds of errors.
+- **Training-data leakage** can inflate a performance estimate when evaluation examples appeared in training or influenced model selection. FinBERT was fine-tuned on Financial PhraseBank, so Phase 7 used SEntFiN and screened for normalized exact PhraseBank overlap. The screen leaves broader training exposure uncertain.
+- **Evidence grounding** supplies the model with selected records and limitations. **Citation validity** checks that each ID maps to a supplied record. **Citation support** asks whether the cited evidence substantiates the claim. In the assisted review, an accepted claim correctly described a price below its peak but lacked evidence for its comparison with the broader market. That claim was only partially supported.
+- **Validation and repair** check completion, JSON, citations and detectable prose violations. A rejected draft can trigger one new request with the validation error. The application records the final status and preserves valid evidence.
+- **Prediction caching** validates the model revision, scored text and token limit. **Report caching** checks the saved run and generation input identity, including model digest and prompt. Cache hits avoid the corresponding inference while retaining traceability.
 
 ## 11. Modify or debug the project
 

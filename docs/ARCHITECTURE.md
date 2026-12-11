@@ -123,6 +123,8 @@ The sampled anchors are navy `#061325`, blue `#146AF2`, cyan `#00C5EE`, and whit
 
 ## Public sources and failure handling
 
+Phase 7.1 stopped at the access gate for Twitter/X. The Selenium-based candidate has no registered source adapter, settings or dashboard representation. GDELT and SEC EDGAR remain the enabled channels. A future authorized dated feed would preserve original publication time separately from source observation and collection time. [Source feasibility and design constraints](rapport/PHASE_7_1_SOURCE_FEASIBILITY.md)
+
 | Source | Endpoint and access decision |
 | --- | --- |
 | Google News RSS | `https://news.google.com/rss/search`. The diagnostic response was HTTP 200 RSS 2.0, but its notice restricts the feed to personal feed readers and the site's automated-access rules disallow this path. The adapter returns `disabled` and its parser is tested with fixtures. [Google terms](https://policies.google.com/terms) · [Robots rules](https://news.google.com/robots.txt) |

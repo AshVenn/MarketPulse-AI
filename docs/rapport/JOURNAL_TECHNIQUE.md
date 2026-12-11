@@ -39,3 +39,15 @@
 ## December 7, 2026 · Final architecture figure
 
 - The final report uses capture 08b, rendered from the current compiled LangGraph workflow. It shows evidence preparation, optional local synthesis from a new or saved run, and report validation, repair and finalization. Capture 08 documents the original Phase 4 workflow. [Screenshot index](INDEX_CAPTURES.md#final-architecture--compiled-langgraph-workflow)
+
+## December 10, 2026 · Phase 7
+
+- Backed up the Phase 6 SQLite database through a read-only connection. Compared each historical row against the evaluation copy and verified all 21 screenshots byte for byte against the repository baseline.
+- Parsed the pinned SEntFiN CSV's single-entity annotations before sampling. The classifier used its installed CPU weights. Three local workflow cases used the production graph and two controlled cases simulated GDELT and Ollama failures.
+- Preserved the first and repaired Ollama responses for all five requests using frozen Microsoft evidence. Qwen3 accepted one report on the first pass and rejected four after repair.
+- Used matched production routes for cache timings and reused the one accepted generation already recorded in the synthesis experiment. Exported three scientific figures. [Evaluation procedures](../../evaluation/README.md) · [Recorded results](../../evaluation/RESULTS.md)
+- Finalized the AI-assisted human review and verified the completed worksheet against its saved metrics. All 15 entries had judgments and comments. The review covered three unique cited headlines, with three exact claim texts each appearing twice. The recorded judgments were ten supported, four partially supported and one unsupported. Rendered the additional factual-grounding figure from the saved metrics. [Completed worksheet](../../data/phase7-evaluation/results/claim_annotation.csv) · [Final interpretation](../../evaluation/RESULTS.md#claim-level-factual-grounding)
+
+## December 11, 2026 · Phase 7.1
+
+- Reviewed X access rules and audited the pinned Selenium source. Ran the offline parser and wrapper checks and two upstream fake-driver tests. The access gate ended the live evaluation before any profile requests. Verified the existing cached-only API on a separate SQLite backup. [Feasibility and verification](PHASE_7_1_SOURCE_FEASIBILITY.md)

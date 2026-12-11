@@ -11,6 +11,7 @@ MarketPulse AI is a six-day academic project. Deliver a functional MVP with repr
 ## Objectives and architecture
 
 - Collect company news through independent adapters for Google News RSS, Yahoo Finance RSS, and the GDELT DOC API using HTTPX and Feedparser. Enable a source only when its terms permit the intended use.
+- Require authorized access before testing or enabling Twitter/X publisher collection. Phase 7.1 found no authorized zero-cost path for the proposed Selenium collector. Keep the existing source set until a permitted alternative is verified.
 - Normalize, filter, and deduplicate articles while preserving source, publication date, and original URL for citations.
 - Score financial sentiment locally with pretrained `ProsusAI/finbert` through Hugging Face Transformers and PyTorch. Reuse the Phase 3 aggregation service for company, date, and source metrics.
 - Identify conflicting coverage and emerging trends while retaining the supporting articles and uncertainty.

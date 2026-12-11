@@ -1,0 +1,109 @@
+\setcounter{tocdepth}{0}
+\geometry{top=19mm,bottom=19mm,left=22mm,right=22mm}
+\linespread{0.96}
+\setlength{\parskip}{3pt plus 1pt minus 1pt}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\renewcommand{\arraystretch}{1.11}
+\hypersetup{colorlinks=true,linkcolor=Blue,urlcolor=Blue}
+\usepackage{textcomp}
+\definecolor{DataPaper}{HTML}{F3F6F9}
+\definecolor{CodeComment}{HTML}{416550}
+\definecolor{CodeString}{HTML}{8D3C24}
+\lstdefinelanguage{StudyCode}{
+  morekeywords={def,async,await,return,if,elif,else,for,in,not,and,or,as,from,import,with,try,except,raise,class,const,let,true,false,null,None,True,False},
+  morecomment=[l]{\#}, morecomment=[l]{//},
+  morestring=[b]", morestring=[b]'
+}
+\lstdefinestyle{studycode}{
+  language=StudyCode,basicstyle=\footnotesize\ttfamily,
+  keywordstyle=\bfseries\color{Blue},commentstyle=\itshape\color{CodeComment},
+  stringstyle=\color{CodeString},backgroundcolor=\color{Mist},
+  numbers=left,numberstyle=\tiny\sffamily\color{Slate},numbersep=6pt,
+  xleftmargin=13pt,framexleftmargin=3pt,aboveskip=3pt,belowskip=5pt,
+  breakindent=12pt,breakatwhitespace=false,
+  escapeinside={(*@}{@*)}
+}
+\lstdefinestyle{studydata}{
+  language=StudyCode,basicstyle=\footnotesize\ttfamily,
+  keywordstyle=\bfseries\color{Ink},stringstyle=\color{Blue},
+  backgroundcolor=\color{DataPaper},numbers=none,
+  aboveskip=3pt,belowskip=5pt,breakindent=10pt,breakatwhitespace=false
+}
+\newcommand{\unit}[2]{%
+  \clearpage\refstepcounter{chapter}\markboth{Part \thechapter}{}%
+  \addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#1}%
+  {\sffamily\bfseries\color{Blue} Part \thechapter\par}
+  {\sffamily\bfseries\color{Navy}\LARGE #1\par}
+  {\color{Slate}\itshape #2\par}\smallskip}
+\newcommand{\question}[2]{%
+  \par\hypertarget{question-#1}{}\subsection*{#1. #2}}
+\newcommand{\follow}[2]{\par\small\textcolor{Blue}{\hyperlink{question-#1}{\textbf{Next \enspace #2}}}\normalsize}
+\newcommand{\answer}[2]{\par\textbf{#1}\enspace #2\par}
+\newcommand{\shown}[4]{%
+  \par{\footnotesize\sffamily\color{Slate}\textbf{File} \path{#1}\enspace
+  \textbf{Function} \path{#2}\enspace\textbf{Lines} #3--#4\par}%
+  \lstinputlisting[style=studycode,firstnumber=#3]{\AssetRoot/data/phase8-2/guide/listings/#1.#3-#4.lst}%
+}
+\newcommand{\sample}[2]{%
+  \par{\footnotesize\sffamily\color{Slate}\textbf{#2}\par}%
+  \lstinputlisting[style=studydata]{examples/#1.json}%
+}
+\newcommand{\studysketch}{%
+  \begin{center}
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+  \node[mpstep,text width=29mm] (live) {GDELT / EDGAR\\live records};
+  \node[mpstep,text width=29mm,below=of live] (arch) {Webz.io\\imported evidence};
+  \node[mpstep,text width=30mm,right=of live,yshift=-8mm] (clean) {Prepare, filter\\and deduplicate};
+  \node[mpcore,text width=24mm,right=of clean] (db) {SQLite};
+  \node[mpcore,text width=30mm,above=of db] (agent) {LangGraph\\decides};
+  \node[mpstep,text width=26mm,right=of db] (fin) {FinBERT\\scores};
+  \node[mpstep,text width=30mm,below=of db] (qwen) {Qwen3 / Ollama\\and Python checks};
+  \node[mpstep,text width=31mm,below=of clean] (web) {FastAPI\\Next.js dashboard};
+  \draw[mproute] (live.east) -- (clean.west);
+  \draw[mproute] (arch.east) -- (clean.west);
+  \draw[mproute] (clean) -- (db);
+  \draw[mproute,<->] (db) -- (fin);
+  \draw[mproute] (db) -- (qwen);
+  \draw[mproute] (qwen) -- (web);
+  \draw[mproute,dashed] (db) -- (agent);
+  \draw[mproute,dashed] (agent.east) -| (fin.north);
+  \draw[mproute,dashed] (agent.west) -| (clean.north);
+  \draw[mproute] (db.south west) -- (web.north east);
+  \end{tikzpicture}
+  \end{center}%
+}
+\newcommand{\studycover}{%
+  \hypersetup{pageanchor=false,pdftitle={Understanding MarketPulse AI},pdfauthor={Zouhairi Youness},
+    pdfsubject={A Practical Question-and-Answer Guide to Financial NLP, Agentic AI and Source Code},
+    linkcolor=Blue,urlcolor=Blue}%
+  \begin{titlepage}\thispagestyle{empty}
+  \noindent\begin{minipage}[c]{.31\textwidth}
+  \includegraphics[width=.95\linewidth,height=31mm,keepaspectratio]{../assets/fsbm_logo.png}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{.65\textwidth}\raggedleft\sffamily
+  \textbf{Faculty of Sciences Ben M'Sik}\par
+  \textcolor{Slate}{Master of Excellence in Artificial Intelligence}
+  \end{minipage}
+  \par\vspace{11mm}\textcolor{Rule}{\rule{\textwidth}{.65pt}}\par\vspace{29mm}
+  {\sffamily\bfseries\large\color{Blue} Personal study and defense guide\par}\vspace{7mm}
+  \noindent\begin{minipage}[c]{.78\textwidth}\raggedright\sffamily
+  {\bfseries\color{Navy}\fontsize{35}{40}\selectfont Understanding\\MarketPulse AI\par}
+  \vspace{5mm}
+  {\color{Slate}\Large A Practical Question-and-Answer Guide to Financial NLP, Agentic AI and Source Code\par}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{.18\textwidth}
+  \includegraphics[width=\linewidth]{\AssetRoot/frontend/public/brand/icon-299.png}
+  \end{minipage}
+  \par\vspace{11mm}\textcolor{Blue}{\rule{32mm}{2pt}}\textcolor{Cyan}{\rule{12mm}{2pt}}\par
+  \vfill
+  \begin{minipage}[t]{.49\textwidth}\sffamily
+  \textcolor{Slate}{Student}\par\textbf{\large Zouhairi Youness}
+  \end{minipage}
+  \begin{minipage}[t]{.49\textwidth}\sffamily
+  \textcolor{Slate}{Professor}\par\textbf{\large Chemlal Yman}
+  \end{minipage}
+  \par\vspace{12mm}\textcolor{Rule}{\rule{\textwidth}{.65pt}}\par
+  {\sffamily\color{Slate}Academic year 2026--2027}
+  \end{titlepage}
+  \hypersetup{pageanchor=true}
+}

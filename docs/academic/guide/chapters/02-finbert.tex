@@ -1,50 +1,65 @@
-\unit{Understand FinBERT from beginning to end}{Derive the label, signed score and confidence from one saved prediction.}
-\lesson{From a headline to logits}
-\begin{enumerate}
-\item The evidence service supplies eligible nonempty headline text and an article ID.
-\item The tokenizer splits text into subwords, maps them to integer IDs and inserts model-specific special tokens. Padding aligns examples in the current batch, and an attention mask marks meaningful positions. Inputs longer than 128 tokens are truncated.
-\item Token and position embeddings supply numerical representations. BERT encoder layers contextualize each position using surrounding tokens. The three-class head maps the encoded sequence representation to one raw logit per class.
-\item Softmax maps logits to nonnegative values that sum to one. Increasing one logit relative to the others increases its share. Adding the same constant to all logits leaves the distribution unchanged.
-\end{enumerate}
+\unit{How does FinBERT read financial news?}{Follow a headline from text to probabilities and then to a company summary.}
+\question{10}{Why use FinBERT?}
+Sentiment classification labels financial text as positive, negative, or neutral. A word list might mark ``fell'' as bad. In ``Operating costs fell'', the phrase may describe an improvement. BERT is a Transformer encoder. It learns to read a word using the words around it. FinBERT applies that approach to financial language and already has a head for these three classes. A general language model can understand many topics, while a generative model writes new text. Here we need a set of probabilities, so we load the pretrained \path{ProsusAI/finbert} classifier and train nothing.
 
-\lesson{Work the saved NVIDIA prediction}
-Record \code{fe784728} has stored probabilities (rounded) $p_{\rm pos}=0.192318$, $p_{\rm neg}=0.053411$, $p_{\rm neu}=0.754271$. These probabilities come from the output head followed by softmax. The saved prediction stores the probabilities. It does not supply the original logits.
-\[
- p_i=\frac{e^{z_i}}{\sum_j e^{z_j}},\quad
- \arg\max(p)=\mathrm{neutral},\quad
- s=0.192318-0.053411=+0.138907,\quad
- c=0.754271.
-\]
-The label reflects the single highest component. The signed score compares positive with negative. A neutral label can therefore coexist with a positive signed score. Confidence measures the largest model probability. Accuracy measures agreement across a labeled test set.
-
-\lesson{Find the inference path}
-\repo{backend/app/services/finbert.py}{\code{backend/app/services/finbert.py}} loads the pinned tokenizer and model in \code{_load_model}. \code{FinBERT.predict} batches and scores inputs. The helper \code{prediction_from_probabilities} maps label IDs, computes argmax, score and confidence, and returns a prediction.
-\begin{lstlisting}
-encoded = tokenizer(texts, padding=True, truncation=True,
-                    max_length=self.max_tokens, return_tensors="pt")
-logits = model(**encoded).logits
-probabilities = torch.softmax(logits, dim=-1).tolist()
-\end{lstlisting}
-\small The excerpt condenses the production call by naming the current batch's texts \code{texts}. The actual inference loop uses \code{torch.inference_mode()}, CPU execution and evaluation mode.
+\question{11}{What happens inside the tokenizer?}
+The two practice inputs are ``NVIDIA raises its sales forecast.'' and ``NVIDIA reports earnings.'' WordPiece lowercases the text. NVIDIA becomes \texttt{n}, \texttt{\#\#vid}, and \texttt{\#\#ia}, where \texttt{\#\#} marks a continuation. \texttt{[CLS]} starts each sequence and \texttt{[SEP]} ends it. Their IDs come from the vocabulary.
+\sample{tokenizer}{Actual offline encoding of two illustrative headlines.}
+\shown{backend/app/services/finbert.py}{FinBERT.predict}{78}{86}
+Padding gives each row the same length, and truncation cuts long inputs at the configured cap, including special tokens. \texttt{return\_tensors="pt"} returns PyTorch tensors. Mask 1 marks a real position. Mask 0 tells attention to ignore padding as information. \texttt{token\_type\_ids} are all zero for a single sequence.
+\follow{12}{What does the encoder do with those numbers?}
 
 \clearpage
-{\sffamily\bfseries\color{Blue} Unit 3 \quad Worked interpretation\par}
-{\sffamily\bfseries\color{Navy}\LARGE From one score to a company summary\par}
-\lesson{What is reused?}
-The service stores the current class, probabilities, confidence, score, model identity and timestamp. The repository checks the document, text hash, weight revision and token limit before reusing a prediction. If the eligible text changes, storing it under the same article identity does not make the previous score current. Scores are document-specific and can remain reusable in different runs.
+\question{12}{What happens inside FinBERT?}
+\begin{center}\sffamily\small
+Text $\rightarrow$ tokenizer $\rightarrow$ embeddings $\rightarrow$ BERT encoder $\rightarrow$ classification head $\rightarrow$ logits
+\end{center}
+An embedding is a vector that represents a token. BERT adds position and segment information. Self-attention lets positions use information from other positions. In ``demand fell'' and ``costs fell'', attention can use the different subjects to interpret ``fell''. The encoder refines each representation in successive layers. The classification head reads the pooled representation built from \texttt{[CLS]} and gives one raw score, called a logit, per class.
 
-\lesson{What is aggregated?}
-For scores $s_1,\ldots,s_n$ across unique analyzed articles, average them using $\bar{s}=\sum_i s_i/n$. Also count the predicted labels. A neutral label can have a nonzero score, so neither the mean nor the label counts alone reconstruct the other. Coverage is scored records divided by eligible records. A publisher can contribute several headlines, and some records can have several source observations.
-
-In the NVIDIA window all 31 eligible records were scored, so coverage was $31/31=100\%$. The distribution was 4 positive, 13 negative and 14 neutral. The mean signed score was $-0.346696$. The confidence and coverage of the sample do not establish that these headlines represent the market.
-
-\lesson{Explain the settings without describing training}
-\begin{tabularx}{\linewidth}{@{}p{36mm}Y@{}}\toprule
-What to name & What it means here\\\midrule
-Pretrained weights & ProsusAI/finbert at pinned revision \path{0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031}.\\
-Encoder and head & The pretrained model has 12 layers, 768 hidden dimensions, 12 heads, 512 positions and 109,484,547 parameters. The task head produces three logits.\\
-Inference choices & CPU and local safetensors, default batches of 8, application token limit of 128. The 512-position architecture is distinct from the application cap.\\
-Evaluation mode & Turns off training behaviors such as dropout. Inference mode avoids autograd bookkeeping. The project did not update the weights.\\\bottomrule
+\medskip
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Pinned model & \path{ProsusAI/finbert}\newline Revision \path{0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031}\\
+12 layers & Twelve rounds of encoder processing\\
+768 hidden units & Each token representation has 768 values\\
+12 attention heads & Parallel attention patterns within each layer\\
+109,484,547 parameters & Learned weights in the loaded classifier\\
+\bottomrule
 \end{tabularx}
 
-\callout{Self-check}{If the most probable class is neutral, can the score be negative? Yes. For example, neutral can exceed both directional probabilities while the negative probability still exceeds the positive one.}
+\question{13}{Where do the three probabilities come from?}
+In Q11, \texttt{model(**encoded).logits} runs the forward pass and returns three logits per row. Softmax runs on the last dimension, so it converts each row separately, and \texttt{tolist()} makes it plain Python data. The service reads \texttt{id2label}. Here indices 0, 1, 2 map to positive, negative, neutral.
+\[
+ p_i=\frac{e^{z_i}}{\sum_{j=1}^{3}e^{z_j}}
+\]
+Exponentiation makes the weights positive and preserves their order. Dividing by their sum makes the probabilities add up to one. The archive contains probabilities and omits raw logits.
+\answer{Illustrative softmax.}{For logits \((2,0,1)\), divide weights \((7.389,1.000,2.718)\) by \(11.107\) to get \((.6652,.0900,.2447)\) in the model's label order.}
+\sample{sqlite-prediction}{Saved NVIDIA prediction row, selected fields.}
+The publisher headline, paraphrased, said CKW Financial Group cut its holding in NVIDIA. The example logits come from an unrelated practice calculation.
+\follow{14}{How can a neutral prediction still have a positive score?}
+
+\clearpage
+\question{14}{How do we calculate sentiment and confidence?}
+\shown{backend/app/services/finbert.py}{prediction_from_probabilities}{27}{39}
+\texttt{by\_label} names the three values, \texttt{winner} selects the highest, and \texttt{score} subtracts the directional probabilities. The result links the prediction to its document and model revision.
+\[
+\widehat y=\operatorname*{arg\,max}_{i} p_i,\qquad
+c=\max_{i}p_i,\qquad s=p_{\mathrm{positive}}-p_{\mathrm{negative}}\in[-1,1]
+\]
+For the NVIDIA row, neutral wins at .7543, but \(.1923-.0534=+.1389\). Confidence is the model's largest probability on one example. Accuracy is the fraction it gets right on labelled examples. In Phase 7 the model read a warning about avoiding public-sector banks pending reform as neutral at 91.7\% confidence. The SEntFiN reference label was negative.
+
+\question{15}{How do predictions become company sentiment?}
+\shown{backend/app/services/sentiment.py}{metrics}{16}{19}
+\shown{backend/app/services/sentiment.py}{metrics}{24}{28}
+Take three illustrative predictions in positive, negative, neutral order. \((.70,.10,.20)\) gives \(+.60\), \((.15,.65,.20)\) gives \(-.50\), and \((.20,.10,.70)\) gives \(+.10\). Each label occurs once. Mean sentiment is \(+.20/3 \approx +.067\) and mean confidence is \((.70+.65+.70)/3 \approx .683\). Add one unscored eligible record and one context filing. Coverage is \(3/4=75\%\). Percentages and means use scored records. With no scores, the means are null. With no eligible records, coverage is null. The same formulas summarize groups by publisher, known publication date, and source. A record can count in several source groups through provenance while counting once overall.
+
+\question{16}{Which FinBERT settings matter here?}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+CPU, local safetensors & Scores without a GPU. A missing revision produces a model-unavailable result.\\
+Batch 8, cap 128 tokens & Bounds memory and input work. Larger batches cost more memory. Shorter caps cut more text. Model capacity is 512 positions.\\
+\texttt{eval()}, inference mode & Turns off training-time dropout and skips gradient tracking.\\
+\bottomrule
+\end{tabularx}
+\smallskip
+Weights are learned parameters. Training settings control how weights are learned. Here the batch size and input cap control inference, which uses fixed weights.

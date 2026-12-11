@@ -1,40 +1,64 @@
-\unit{Academic defense questions}{Practice short explanations from evidence. Give the reason, then name the boundary.}
-\lesson{Evidence and classification}
-\qa{1. Why did the project need an agentic workflow?}{The correct next operation changes with the evidence state. Stored scores support reuse, missing scores need inference and unavailable sources require a partial-result path. The graph makes these choices explicit.}
-\qa{2. Why GDELT and SEC EDGAR?}{GDELT discovers headlines from news coverage. EDGAR provides official metadata about corporate filings. Their roles are complementary in the stored evidence.}
-\qa{3. Why is EDGAR context-only?}{The collector reads filing metadata such as form and date. These fields describe an official event but do not provide substantive headline text for polarity classification.}
-\qa{4. Why FinBERT instead of generic BERT?}{FinBERT provides a financial-domain encoder with a trained three-class sentiment head. The implementation needed direct class probabilities and locally runnable weights.}
-\qa{5. Did you train either model?}{No. The project integrated fixed pretrained models. The tokenizer cap, batch size and generation parameters are application inference settings.}
-\qa{6. What are those inference settings?}{FinBERT uses CPU batches of eight and truncation at 128 tokens. Qwen3 uses temperature 0.2, context 4,096, at most 512 generated tokens and one repair.}
-\qa{7. How does softmax work?}{It exponentiates each logit and divides by the sum across all logits. The outputs sum to one and preserve the ordering of the logits.}
-\qa{8. Why subtract negative probability?}{The difference gives a signed direction on $[-1,1]$. It preserves a polarity distinction even when neutral is the most probable label.}
-\qa{9. Can neutral have a nonzero score?}{Yes. In our saved NVIDIA example neutral had the largest probability. The positive probability still exceeded the negative one by about 0.139.}
-\qa{10. Is confidence the same as accuracy?}{Confidence is the model's largest assigned probability for an individual example. Accuracy compares all predictions against reference labels across a sample.}
+\unit{Source code revision and defense questions}{Read these files in order, then practice answering without looking.}
+\subsection*{A short reading route through the repository}
+Paths are relative to the repository root. Steps 1--11 are essential. Steps 12--13 are optional deep dives.\par
+\medskip
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.49\linewidth}Y@{}}
+\toprule
+File and entry point & Follow the input to its output\\
+\midrule
+1.\ \path{backend/app/api/agent.py} \newline \path{run_agent} & Validated request $\rightarrow$ workflow context $\rightarrow$ saved run or run with report. \hyperlink{question-33}{Q33}\\
+2.\ \path{backend/app/agents/schemas.py} \newline \path{AnalysisWindow.historical_period} & Reference date and lookback $\rightarrow$ inclusive UTC bounds. \hyperlink{question-7}{Q7}\\
+3.\ \path{backend/app/collectors/gdelt.py} \newline \path{GdeltCollector.collect}, \path{parse}; \newline \path{backend/app/collectors/sec_edgar.py} \newline \path{SecEdgarCollector.collect}, \path{parse} & Company and request bounds $\rightarrow$ discovery headlines or context filings. \hyperlink{question-2}{Q2--3}\\
+4.\ \path{backend/app/services/collection.py} \newline \path{normalize_article}\newline \path{backend/app/services/preprocessing.py} \newline \path{is_relevant}, \path{within_lookback} & Collector fields $\rightarrow$ clean, in-scope documents. \hyperlink{question-5}{Q5--7}\\
+5.\ \path{backend/app/news_repository.py} \newline \path{save_documents}, \path{matching_ids} & Candidate document $\rightarrow$ deduplicated SQLite row and provenance. \hyperlink{question-8}{Q8}\\
+6.\ \path{backend/app/services/finbert.py} \newline \path{FinBERT.predict} & Text batches $\rightarrow$ model outputs $\rightarrow$ saved prediction shape. \hyperlink{question-11}{Q11--16}\\
+7.\ \path{backend/app/services/sentiment.py} \newline \path{metrics}\newline \path{backend/app/sentiment_repository.py} \newline \path{read_analysis} & Stored attempts and exact text $\rightarrow$ current predictions, counts, means and coverage. \hyperlink{question-31}{Q31}\\
+8.\ \path{backend/app/agents/state.py} \newline \path{NodeTrace.finish}\newline \path{backend/app/agents/workflow.py} \newline \path{build_graph}, \path{inspect_data}, \path{assess_evidence} & Request and changing state $\rightarrow$ rule-based route, evidence and trace. \hyperlink{question-19}{Q19--21}\\
+9.\ \path{backend/app/services/synthesis.py} \newline \path{build_prompt}, \path{validate_synthesis}; \newline \path{backend/app/services/ollama.py} \newline \path{OllamaClient.chat} & Evidence $\rightarrow$ constrained chat request $\rightarrow$ verified structure. \hyperlink{question-25}{Q25--28}\\
+10.\ \path{backend/app/agents/synthesis_nodes.py} \newline \path{validate_output}, \path{finalize_report}; \newline \path{backend/app/report_repository.py} \newline \path{find_report} & Draft $\rightarrow$ accept, repair or fail. Same validated report can be reused. \hyperlink{question-29}{Q29--32}\\
+11.\ \path{frontend/app/agent/page.tsx} \newline \path{execute} & Dashboard options $\rightarrow$ POST request $\rightarrow$ run displayed in UI. \hyperlink{question-33}{Q33}\\
+12.\ \path{scripts/prepare_historical_news.py} \newline \path{prepare}\newline \path{scripts/import_historical_news.py} \newline \path{import_file} & Pinned archives $\rightarrow$ CSV $\rightarrow$ dated historical rows. \hyperlink{question-4}{Q4}\\
+13.\ \path{evaluation/evaluate_finbert.py} \newline \path{main}\newline \path{evaluation/evaluate_agent.py} \newline \path{scenario_row} & Labelled sample and expected routes $\rightarrow$ classifier metrics and scenario outcomes. \hyperlink{question-35}{Q35--36}\\
+\bottomrule
+\end{tabularx}}
 
 \clearpage
-{\sffamily\bfseries\color{Blue} Unit 10 \quad Defense questions continued\par}
-\lesson{Orchestration and local generation}
-\qa{11. Why use LangGraph if Python conditions work?}{The conditions are still written in Python. LangGraph lets the implementation describe paths, state and stopping rules explicitly and trace the branches taken.}
-\qa{12. What determines the route?}{Request options, eligible counts, current scores, attempted operations and source failures. Predicates in the graph choose a permitted transition.}
-\qa{13. Where does the application adapt?}{It reacts to the observed evidence and source state by selecting predefined actions. The NLP models classify or generate within those actions.}
-\qa{14. Why two models?}{The encoder assigns comparable labels to individual headlines. The generator writes a variable-length synthesis over selected evidence. Each task has a separate evaluation.}
-\qa{15. Why Qwen3 4B?}{The installed compact model fit the local deployment and supported structured generation through Ollama. Its size made the design practical on the available hardware.}
-\qa{16. Why quantization?}{Quantization reduces the bits needed to represent many weights. It can make local deployment feasible and introduces a possible performance trade-off that this project did not isolate experimentally.}
-\qa{17. What does temperature control?}{It changes how strongly generation favors high-probability tokens. Lowering it can reduce variability. It does not guarantee supported claims.}
-\qa{18. What if a source fails?}{The collector records the failure and preserves other evidence. GDELT throttling activates cooldown and suppresses its follow-up in the current run.}
-\qa{19. Why ten documents?}{The threshold communicates practical coverage in the interface. Independence and representativeness are separate considerations.}
-\qa{20. What happens below ten?}{The workflow retains available scores and shows an insufficient-data warning. If the user requested synthesis, a small nonempty scored sample can produce a limited report. Empty scored evidence skips the LLM.}
+\subsection*{Professor questions \enspace Data, FinBERT and routing}
+{\small
+\answer{1. Why does this project need an agent?}{The next action depends on the current evidence. It can use predictions, score missing text, try one allowed follow-up, or return a clear limitation.}
+\answer{2. Why GDELT and EDGAR?}{GDELT helps discover company headlines across publishers. EDGAR gives us official filing context. They serve different roles, and a failure still leaves the other evidence available.}
+\answer{3. What does each source return?}{GDELT returns article entries with title, URL, domain and seen date. EDGAR returns filing metadata in parallel arrays. We read one index across several arrays.}
+\answer{4. Why keep EDGAR context-only?}{A form type tells us what was filed. It rarely tells us whether the news is good or bad. We link the filing and skip scoring it.}
+\answer{5. What does normalization change?}{It maps source fields to one document structure. The ticker, clean title, dates, source and URL then have the same meaning for storage and selection.}
+\answer{6. How does lookback work?}{Live mode works backward from request time. Historical mode uses whole UTC dates ending on the chosen reference day. Dates still mean different things across those modes.}
+\answer{7. Why require ten documents?}{Ten is a warning threshold for presentation. It prompts a clear limitation below ten, and reaching ten does not prove representativeness.}
+\answer{8. Why FinBERT?}{Finance changes the meaning of words. FinBERT already knows financial language and gives three probabilities. We used its pinned weights and did no training.}
+\answer{9. What happens in tokenization?}{Words become tokens and numeric IDs. We add start and end markers, pad shorter rows, use a mask, and cut longer rows at 128 positions.}
+\answer{10. Where do logits come from?}{The encoder puts each token in context. A classification head reads the pooled representation and gives one raw score for each of the three classes.}
+\answer{11. What is softmax?}{Exponentiate each logit and divide by the sum of all three exponentials. The resulting values are positive, add to one, and preserve the order.}
+\answer{12. Why can neutral have a positive score?}{Neutral wins when its probability is highest. The score separately subtracts the negative probability from the positive one. See the actual NVIDIA row in Q13.}
+\answer{13. What is confidence versus accuracy?}{Confidence is the largest predicted probability for one text. Accuracy counts correct answers on labelled texts. Phase 7 had a wrong prediction with 91.7\% confidence.}
+\answer{14. Which FinBERT settings should I remember?}{Twelve encoder layers, 768 hidden units and twelve heads per layer. Inference uses local safetensors, CPU, batch eight, a 128-token cap and no gradients.}
+\answer{15. Why LangGraph?}{It lets us name, connect and trace steps. A conditional edge reads a Python decision made from the state. Ordinary Python could implement the same policy.}
+}
 
 \clearpage
-{\sffamily\bfseries\color{Blue} Unit 10 \quad Defense questions continued\par}
-\lesson{Evaluation, reproducibility and autonomy}
-\qa{21. Why add historical analysis?}{The frozen sample makes dates and evidence reproducible even when live endpoints are rate limited or provide too little eligible material.}
-\qa{22. Does valid JSON imply a correct report?}{It confirms parseable structure. Whether a claim follows from a headline requires the evidence comparison.}
-\qa{23. Does a valid citation imply factual correctness?}{It confirms the referenced evidence exists in scope. The claim can add a causal, financial or comparative interpretation that the source never supplied.}
-\qa{24. Why was acceptance 20\%?}{Only one frozen Microsoft experiment passed final validation. Numerical prose triggered every rejection. The rate describes those trials and safeguards, even though every draft parsed.}
-\qa{25. How do structural and semantic validation differ?}{Structural checks test data shape, identifiers and policy. Semantic grounding asks whether the cited evidence supports the specific claim.}
-\qa{26. Is this RAG?}{It conditions generation on evidence retrieved from a saved run. Retrieval here uses structured records and filters. The implementation uses neither vector search nor an LLM that plans its own retrieval.}
-\qa{27. Does it predict prices?}{Its output describes sentiment in selected financial language. The experiments did not evaluate forecasts or returns.}
-\qa{28. What is the main contribution?}{A locally deployable integration of traceable evidence handling, financial NLP, adaptive routing and constrained synthesis with separate measured outcomes.}
-\qa{29. How autonomous is it?}{It has bounded operational autonomy through state-dependent routing. The user supplies the objective and the developer supplies the allowed actions and rules.}
-\qa{30. What would expand its autonomy?}{A controller could select between more tools or plans under an explicit budget. That would require additional oversight and evidence that the broader policy improves outcomes without losing traceability.}
+\subsection*{Professor questions \enspace Reports, evaluation and autonomy}
+{\small
+\answer{16. What makes the workflow stop?}{Enough scored evidence can end it. Cached-only, rate limits, model failures or the two-round budget can also end collection. Synthesis gets one repair.}
+\answer{17. What is Ollama's job?}{It serves Qwen3 on the local machine. Our code sends chat messages and a schema to Ollama. The model generates text and the backend validates it.}
+\answer{18. Why quantize Qwen3?}{Lower-precision weights take less memory. The installed model uses mixed Q4\_K\_M quantization. That made a local report generator practical on the available hardware.}
+\answer{19. Why temperature 0.2 and context 4096?}{A low temperature limits variation. The context budget bounds input plus output. We reserve space for a 512-token answer and limit how much evidence enters.}
+\answer{20. Why did we add historical analysis?}{Live collection was uneven. A pinned archive lets a demo use the same dated evidence without calling financial sources. Coverage was still uneven across companies.}
+\answer{21. What happens when evidence is insufficient?}{Show the saved evidence and the sample warning. If no scored evidence exists, skip generation. Never fill a gap with invented news.}
+\answer{22. What does Qwen3 receive and return?}{It receives instructions, scoped headlines, labels, limitations and citation IDs. It returns structured prose with citations. Python attaches verified statistics and original source links.}
+\answer{23. What does validation check?}{Completion, model identity, JSON shape, valid citations, eligible sentiment drivers and prose rules. These checks enforce the report contract. A person can still find a weak claim.}
+\answer{24. Why did otherwise readable reports fail?}{Numbers belong to the verified statistics, and a word like ``three'' can trigger the guard. Eight drafts broke that rule in the five frozen experiments.}
+\answer{25. Can valid citations support a false conclusion?}{Yes. An ID can point to the right headline while the sentence adds an unsupported comparison. Q30 shows this with ``underperformance''.}
+\answer{26. What gets reused?}{Predictions use document, exact text, model, revision and cap. Reports require the same saved run and matching input hash, plus successful validation.}
+\answer{27. How were the models evaluated?}{FinBERT used labelled SEntFiN headlines. Qwen3 used a fixed evidence package and structural checks. An AI-assisted human review then checked claim support separately.}
+\answer{28. Is this RAG?}{It is retrieval-augmented in a broad sense. We retrieve scoped documents from SQLite and put evidence in the prompt. There is no embedding search or vector database.}
+\answer{29. Does it predict stock prices?}{No. It summarizes financial language in selected evidence. A negative mean could coexist with a rising price. Price forecasting would require a separate task and evaluation.}
+\answer{30. Is it autonomous?}{Within its rules, yes. We choose the goal, tools and limits. The workflow decides whether to score, reuse, collect, repair or stop based on the current state.}
+}

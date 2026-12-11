@@ -1,41 +1,40 @@
-\unit{Understand evidence grounding and validation}{Trace a real citation and decide how much of its claim the headline supports.}
-\lesson{One accepted Phase 7 example}
-\begin{tabularx}{\linewidth}{@{}p{39mm}Y@{}}\toprule
-Stage & What the record shows\\\midrule
-Original evidence & A headline reported that Microsoft's share price was below its own record high during a technology rally (paraphrased).\\
-Classification & FinBERT labeled it negative.\\
-Prompt identity & \code{D2}, with the figure masked in the title, publisher and label included.\\
-Generated claim & The draft inferred broader market underperformance from the distance below the record high (paraphrased).\\
-Structural check & The ID existed in the prompt and resolved to the stored citation in the accepted report.\\
-Semantic review & Partially supported. A market benchmark and matching comparison period would be needed.\\\bottomrule
-\end{tabularx}
+\unit{Can we trust the generated report?}{Check format and references automatically. Read claims against their evidence.}
+\question{27}{What is a hallucination?}
+A hallucination is a statement the available evidence fails to support. A financial report might invent a price, imply that a company underperformed a benchmark, or turn two different attitudes into a factual contradiction. There is also a separate failure mode where an otherwise true sentence breaks a rule. Both matter, but they require different checks.
+\sample{rejected-prose}{Saved Phase 7 rejected draft, selected field.}
+The limit in this sentence came from the prompt, yet the English numeric guard rejects the written number. This is a real rule violation. The same rule also blocks invented amounts in generated prose.
 
-\lesson{Why validate more than one property?}
-JSON parsing establishes that the response can be read. A schema checks expected fields and shapes. Citation checks require a valid ID in the evidence allowlist. Numerical validation preserves the boundary that exact figures come from the backend, and rejects detectable numeric prose. Semantic review checks how the cited text supports the actual proposition. A correctly formatted reference that resolves to a real headline can still be attached to a claim the headline cannot support.
+\question{28}{How does the application validate a report?}
+\shown{backend/app/services/synthesis.py}{validate_synthesis}{206}{218}
+\shown{backend/app/services/synthesis.py}{validate_synthesis}{225}{232}
+The wrapper must finish normally and name the requested model. The function parses the message content as JSON and requires precisely the expected keys. It checks claim shapes and list limits. Each cited claim must reference distinct IDs from the prompt. Sentiment drivers must use scored records. \texttt{validate\_text} checks URLs, digits, written numbers and report language. On success, the code rebuilds the citation index from the cited claims, and the finalizer resolves it to source records.
+\shown{backend/app/services/synthesis.py}{validate_text}{183}{187}
+The numeric check rejects digits, currency and percentage symbols, and listed number words. Python supplies verified figures separately.
 
-\lesson{What happens after a failure?}
-In Phase 7, an initial Microsoft draft was rejected with the reason \emph{Numerical claims belong to the verified statistics}. The workflow retained the same evidence and appended a correction instruction once. The repair could pass or fail. Failed reports preserve a status and reason, while the underlying analyzed evidence remains usable.
+\clearpage
+\question{29}{What happens when validation fails?}
+\sample{validation-trace}{Saved NVIDIA first-draft validation trace, selected fields.}
+\shown{backend/app/agents/synthesis_nodes.py}{validate_output}{82}{93}
+\shown{backend/app/agents/synthesis_nodes.py}{repair_synthesis}{102}{106}
+\texttt{validate\_output} lets the first failure reach \texttt{repair\_synthesis}. It sends the original messages plus the error. The rejected draft is omitted. The new draft goes through the same checks. A second validation failure ends the report as failed, while the application retains evidence, verified statistics, trace and errors. An unavailable Ollama or an incomplete draft also has a recorded outcome. The workflow never needs to display a rejected draft as a validated report.
 
-In the AI-assisted human review, 10 of 15 entries were supported, 4 partial and 1 unsupported. The three accepted-report entries included one partial. This comparison does not establish a statistically reliable group difference. The review reused three unique headlines and included repeated claims.
+\question{30}{Does a valid citation guarantee factual support?}
+In the accepted Phase 7 report, D2 described a price below a previous record. Calling that ``underperformance'' would need a comparison benchmark. The citation ID was valid, but annotation marked the claim partially supported. Structural validation checks the JSON and links. Factual grounding checks what the linked evidence actually says.
+\follow{31}{Can we reuse work that was already completed?}
 
-\callout{Try it}{Could a correctly cited headline support current performance relative to a peer if it only describes distance below a former high? Ask for both a benchmark and a comparable measurement period.}
+\unit{How does the system save time?}{A stored prediction and a saved report have different reuse rules.}
+\question{31}{Why cache predictions?}
+\shown{backend/app/sentiment_repository.py}{read_analysis}{63}{75}
+The repository selects attempts for the current model, revision and token cap. It looks up the document and a SHA-256 hash of its exact eligible text. Changed text, revision or cap prevents stale reuse. The service reuses current scores unless forced, and queues eligible work as needed. The aggregation receives current predictions from either path.
 
-\unit{Understand historical analysis and collection limits}{Separate the five relevant dates before describing a reproducible run.}
-\lesson{Why introduce another evidence mode?}
-GDELT can throttle collection and return records without original publication dates. SEC metadata stays context-only. The Twitter/X assessment checked offline parsing and ended before live access because authorized collection was unestablished under the project's constraints. The bounded RSS study found only two eligible NVIDIA releases and no additional qualifying records in the archived GDELT comparison for the same window. Webz.io provided a dated, pinned complementary snapshot.
+\medskip
+\answer{Measured example.}{Three paired Phase 7 requests compared median new scoring of 249.0 ms with median reuse of 24.4 ms, about \(10.2\times\) in that run.}
 
-\begin{tabularx}{\linewidth}{@{}p{38mm}Y@{}}\toprule
-Time concept & Meaning\\\midrule
-Publication date & The source's original date. Governs historical inclusion.\\
-Collection time & When the source was retrieved. Kept separate from publication.\\
-Import time & When the archive row was loaded locally. Cannot put an older record inside a newer historical window.\\
-Reference date & The last included historic day in UTC.\\
-Execution date & When the graph ran. It does not move the selected historical window.\\\bottomrule
-\end{tabularx}
+\question{32}{Why cache reports separately?}
+\shown{backend/app/services/synthesis.py}{prompt_hash}{158}{164}
+\shown{backend/app/report_repository.py}{cached_statement}{18}{24}
+The hash covers the messages, report schema, model identity and settings. The English path also keys language and output schema. Reuse requires the same run, a matching hash and a validated result. Input changes or an explicit regenerate request prompt a new chat.
 
-\lesson{Walk the NVIDIA run}
-The reference date was December 6, 2026 UTC. A 30-day inclusive window starts November 7 at 00:00 UTC. The mode reads imported records, including date-only records with a preserved original date, and excludes future publications and live evidence. Cached-only disables external financial collection. The first import wrote 50 valid dated rows. The same import wrote zero new rows because identity matching is stable within the historical namespace.
-
-NVIDIA had 31 eligible scored articles. AAPL had 9, TSLA 5, AMZN 3 and MSFT 2. Only NVIDIA cleared the heuristic target. A later NVIDIA run reused all 31 predictions, and a separate report passed on its single repair. Predictions can be reused across historical windows when the article and scorer inputs still match. Reports are scoped to the saved run and generation inputs, so the wrong period does not reuse another report.
-
-\callout{Scope of the result}{Historical analysis reproduces a defined evidence sample. A trading backtest requires market outcomes, an explicit trading policy and controls against future information.}
+\medskip
+\answer{Measured example.}{One accepted new report took 17.83 s. Three cached requests had a median of 43.5 ms with zero additional chats. The ratio of about \(409\times\) is specific to that comparison.}
+\follow{33}{Where does the dashboard send the request?}

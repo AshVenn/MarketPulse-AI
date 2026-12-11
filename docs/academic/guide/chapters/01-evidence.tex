@@ -1,51 +1,140 @@
-\unit{Understand the complete project}{Follow one request from a company selector to an evidence-linked result.}
-\lesson{One sentence}
-MarketPulse AI turns selected financial headlines into traceable sentiment summaries by choosing when to collect, score, reuse and optionally generate a report.
 
-\lesson{One paragraph}
-\problem\ A headline classifier handles only the text it receives. MarketPulse AI first establishes which evidence belongs to a company and period. LangGraph inspects stored evidence and chooses among predefined actions. FinBERT scores eligible headlines, and the application computes verified aggregates. Qwen3 can turn selected evidence into JSON prose, which is checked before publication. The dashboard displays the evidence, operational trace, warnings and a saved report when available.
+\unit{The big picture}{Start with a company, a period and a question.}
+\question{1}{What problem does MarketPulse AI solve?}
+\textbf{In one sentence.} It turns selected financial news into a company sentiment summary with evidence you can inspect.
 
+\callout{The research question}{How can an AI agent turn financial news into useful and reliable market sentiment analysis?}
+
+It takes time to read headlines from several sources, check their dates, and find out whether they refer to the right company. The same story can appear more than once. MarketPulse AI prepares the evidence, measures the tone of eligible headlines, and can explain a saved result in a short report. The reader can check the underlying records and the actual steps taken.
+
+\studysketch
+
+\begin{tabularx}{\linewidth}{@{}p{43mm}Y@{}}\toprule
+Step & What changes\\\midrule
+Raw financial information & Titles, links, publication or discovery times, and filing metadata.\\
+FinBERT classifies & A usable title gets positive, negative and neutral probabilities.\\
+LangGraph coordinates & Local rules choose collection, scoring, reuse, or a stop.\\
+Qwen3 explains & An installed local model writes a report from selected evidence.\\
+Validation checks & Python checks the structure and cited IDs, then adds verified values.\\\bottomrule
+\end{tabularx}
+
+\answer{Professor question. Why is this more than a classifier?}{It still makes decisions when there is no headline to classify. It can reuse a score, handle a source failure, or finish with an evidence warning.}
+\follow{2}{Where does the live evidence start?}
+
+\unit{Where the data comes from}{Follow three real input paths into one document format.}
+\question{2}{What does GDELT return?}
+GDELT is a news discovery service. MarketPulse AI sends company search terms and asks for English article metadata. For Microsoft the terms can include company and stock phrases. The search can return repeat links or a title that fails our local company check.
+
+\sample{gdelt}{Saved GDELT HTTP 200 article entry, shown under the articles key. Title and URL removed.}
+\shown{backend/app/collectors/gdelt.py}{GdeltCollector.collect}{17}{33}
+The registry supplies company search terms. Options supply days, limit and sort order. The response is decoded as JSON and sent to \code{parse}, which requires a title and a usable HTTP(S) URL.
+\shown{backend/app/collectors/gdelt.py}{GdeltCollector.parse}{45}{49}
+\sample{gdelt-normalized}{Matching processed Microsoft record from the saved Phase 2.1 API response. Titles and links omitted.}
+\code{seendate} marks discovery. \code{published_at} stays null, and live selection can use \code{source_seen_at}. A 429 means the source is limiting requests. The HTTP client records a cooldown and can stop the request early. See the source excerpt in \hyperlink{question-21}{Q21}.
+
+\clearpage
+\question{3}{What does SEC EDGAR return?}
+The U.S. Securities and Exchange Commission provides the EDGAR filing system. Public companies file reports such as the annual 10-K, quarterly 10-Q and event-based 8-K. The registry maps a ticker to the SEC company identifier, or CIK. NVIDIA's is \code{0001045810}. The shared client sends a User-Agent to identify the application.
+\shown{backend/app/collectors/sec_edgar.py}{SecEdgarCollector.collect}{17}{21}
+
+{\footnotesize\sffamily\color{Slate}\textbf{Repository test fixture excerpt. No raw live SEC response was found in the saved evidence.}\par}
+\begin{lstlisting}[style=studydata]
+{
+  "cik": 1045810, "name": "NVIDIA CORP",
+  "filings": {"recent": {
+    "form": ["4", "8-K", "10-Q"],
+    "accessionNumber": ["0000000000-00-000000", "0000000000-26-000001", null],
+    "acceptanceDateTime": [null, "2026-12-02T12:00:00.000Z", null]
+  }}
+}
+\end{lstlisting}
+This is from \path{backend/tests/test_collectors.py}. Arrays are parallel. Index 1 links the 8-K to that accession and acceptance time. Form 4 is skipped by the allowed-form list. The missing accession makes the last entry unusable. The collector uses \code{acceptanceDateTime} and builds the filing index URL. It does not read \code{filingDate} or \code{primaryDocument} for this path.
+\shown{backend/app/collectors/sec_edgar.py}{SecEdgarCollector.parse}{47}{58}
+\sample{sec-normalized}{Actual processed SEC filing from the saved Phase 2.1 Microsoft response.}
+The title is generated from filing metadata. An 8-K label did not say whether the event was good or bad. The record stays available as source context with no sentiment text. The collector does not download or score the filing body.
+
+\clearpage
+\question{4}{Why is there a historical dataset?}
+Live coverage varied and GDELT sometimes returned 429. The Twitter/X check ended before live collection because permitted access was not established. The bounded RSS test found two eligible NVIDIA releases and no qualifying archived GDELT item in that comparison window. To make the demo repeatable, the project selected a dated Webz.io archive subset.
+
+\sample{webz}{Saved Webz.io original record excerpt. Article text and URL removed.}
+\shown{scripts/prepare_historical_news.py}{prepare}{64}{71}
+The script opens the pinned ZIPs and parses original timestamps. It checks the selected date range, English language, publisher consistency and eligibility. A headline must match exactly one tracked company. Duplicate keys use ticker with URL, normalized title or upstream record ID.
+\sample{csv-row}{One prepared financial\_news.csv row shown as JSON. Title and source URL redacted.}
+\shown{scripts/import_historical_news.py}{normalize_row}{50}{57}
+The importer checks the company, date, eligible text and origin before building a \code{NewsDocument}. The key includes \code{historical_dataset}, ticker and canonical article URL. SQLite also checks dataset URL and original record ID within the historical scope. This preserved the same record on repeat import.
+
+Four pinned archives totaled 9.87 MB. The first import inserted 50 dated records. Repeating it added zero. NVIDIA supplied 31 of the 50 usable headlines. The archive row above maps to the worked prediction later in this guide.
+
+\unit{Preparing evidence}{A company match, a date check and a text check solve different problems.}
+\question{5}{How do three sources become one document?}
+\begin{tabularx}{\linewidth}{@{}YYY@{}}\toprule
+GDELT & SEC EDGAR & Webz.io\\\midrule
+\code{articles[]} gives title, link, domain and \code{seendate}. &
+\code{filings.recent} gives arrays for accession, form and acceptance time. &
+\code{uuid}, \code{published}, title, URL and \code{thread.site} become one CSV row.\\
+\bottomrule\end{tabularx}
+\shown{backend/app/services/collection.py}{normalize_article}{20}{27}
+For live items the function cleans the title and URL, then hashes ticker and canonical URL to get a stable ID. It preserves source, publisher and both time fields. The importer builds the same model with historical provenance. \code{sentiment_text} and \code{sentiment_eligible} are computed by \code{NewsDocument}; they are not stored columns in \code{articles}. Both paths feed the same scorer and workflow through the document model.
+\sample{normalized-nvda}{Imported NVIDIA output from the saved SQLite article plus provenance. ID shortened; title, text and URL redacted.}
+
+\question{6}{Can we analyze every collected document?}
+\shown{backend/app/services/preprocessing.py}{is_relevant}{118}{125}
+Collection checks valid input, time and company relevance. \code{is_relevant} accepts a clear company alias or explicit ticker such as \texttt{\$NVDA}. Ambiguous product or company words need suitable context. The saved repository tests accept \emph{Apple raises iPhone production for the holiday season} and reject \emph{Apple orchard harvest revenue rises}. Two links that differ only by tracking parameters can share one canonical article. Confirmed duplicates keep their source observations.
+
+\clearpage
+\question{7}{How does lookback work?}
 \begin{center}
-\begin{tikzpicture}[node distance=5mm and 5mm]
-\node[mpstep,text width=35mm] (u) {User scope\\company and dates};
-\node[mpcore,text width=35mm,right=of u] (g) {FastAPI / LangGraph\\inspect and decide};
-\node[mpstep,text width=35mm,right=of g] (d) {SQLite\\live or imported data};
-\node[mpstep,text width=35mm,below=of u] (v) {Dashboard\\trace and citations};
-\node[mpstep,text width=35mm,below=of g] (f) {FinBERT\\prediction and aggregate};
-\node[mpstep,text width=35mm,below=of d] (q) {Qwen3\\optional validated prose};
-\draw[mproute] (u)--(g);
-\draw[mproute] (g)--(d);
-\draw[mproute] (g)--(f);
-\draw[mproute] (f)--(q);
-\draw[mproute] (f)--(v);
-\draw[mproute] (q.south)--++(0,-4mm)-|(v.south);
+\begin{tikzpicture}
+\draw[mproute] (0,0)--(12.4,0);
+\draw[Blue,thick] (2,0)--(9.7,0);
+\foreach \x/\d/\v in {1/Nov 6/outside,2.9/Nov 7/start,7.2/Dec 5/inside,9.6/Dec 6/reference,11.6/Dec 7/outside}
+ {\draw[Slate] (\x,.09)--(\x,-.09); \node[above,font=\small\sffamily] at (\x,.08) {\d};\node[below,font=\small\sffamily] at (\x,-.08) {\v};}
 \end{tikzpicture}
 \end{center}
+\shown{backend/app/agents/schemas.py}{AnalysisWindow.historical_period}{30}{32}
+The reference day is included. For NVIDIA on December 6, 2026 UTC, subtract 29 days to reach November 7 at 00:00:00. The upper bound is December 6 at 23:59:59.999999. The historical query uses the original publication calendar date and compares both ends inclusively.
+\shown{backend/app/sentiment_repository.py}{read_analysis}{45}{54}
 
-\lesson{Follow the recorded NVIDIA example}
-Select NVIDIA, Historical, December 6, 2026 UTC and 30 days. The graph inspects the imported sample, uses existing predictions and prepares evidence. With synthesis disabled it returns 31 reused scores without contacting a financial source. The saved report belongs to a different earlier request that used the same fixed window and passed after one repair. Both records can be inspected in the application.
-
-\callout{Explain it aloud}{The application analyzes the tone of evidence collected for a company. Stock-price prediction and measurement of all investor sentiment would require different targets and data.}
-
-\unit{Understand the financial evidence}{Track one article without confusing it with one source observation.}
-\lesson{What enters the system?}
-GDELT discovers headlines and links. SEC EDGAR supplies official filing type, date and other metadata. A filing identifier adds context but offers no meaningful headline polarity by itself. The historical importer consumes dated archival headline metadata from Webz.io. A canonical record describes an article in a ticker scope. A source observation describes how one channel encountered that article. Several observations can share one article, so the global average still counts that article once.
-
-\lesson{Why screen and normalize?}
-HTML, case, whitespace and tracking parameters can make equivalent records look different. Company aliases need context when they are ambiguous, and exact URL or constrained title matching avoids counting some duplicate coverage as independent evidence. The lookback limits analysis to the requested period. Historical mode uses publication date. Live evidence can fall back to observation or collection time and exposes the missing publication date.
-
-\begin{table}[h!]\small\centering
-\caption{Fields from one saved historical document. Publisher text is omitted.}
 \begin{tabularx}{\linewidth}{@{}p{40mm}Y@{}}\toprule
-Field & Saved value and meaning\\\midrule
-Company and record & NVDA, document ID beginning \code{fe784728}.\\
-Source and publisher & Historical dataset, publisher \code{defenseworld.net}.\\
-Publication time & December 5, 2026 at 10:46 UTC. Determines historical inclusion.\\
-Stored collection time & December 11, 2026 at 11:18 UTC. Records local import timing.\\
-Dataset provenance & Webz.io Financial News plus original record ID and original URL.\\
-Eligibility & Scored headline. FinBERT predicted neutral.\\\bottomrule
+Which time? & What it means here\\\midrule
+Publication & Source time. The saved NVIDIA example is December 5 at 10:46 UTC, inside the window.\\
+Collection or import & When the system retrieved or imported the item. December 11 import does not move a December 5 publication.\\
+Reference and execution & User's final included historical day versus when the graph ran. The reference must be in the past in UTC.\\
+UTC & Shared time standard. An offset-bearing publication time is converted before comparing UTC dates.\\\bottomrule
 \end{tabularx}
-\end{table}
 
-\lesson{What does ten mean?}
-Ten is a configurable practical threshold for reporting coverage. Below ten the workflow can show results with an insufficient-data warning. Ten articles about the same event could still be dependent or biased. The number alone says nothing about statistical representativeness.
+November 6 and December 7 publications are boundary examples. They are excluded, even if already stored, so future news cannot change the period. A valid date-only import keeps the original date and leaves its publication timestamp null.
+
+\shown{backend/app/agents/workflow.py}{scoped_records}{29}{35}
+Live mode starts at run start minus the requested days. During inspection the upper bound is that node's timestamp. The graph falls back from publication to observation to collection. The separate collection helper \code{within_lookback} compares publication or observation, allows five minutes of clock skew, and retains records with neither date. No fallback gets written as the original publication date.
+\follow{8}{Where do the prepared records and scores go?}
+
+\clearpage
+\question{8}{Why use SQLite?}
+SQLite stores evidence in a local file. A second request can find the first request's records without a separate database service. These are the genuine parent/child links. A saved run stores its evidence and trace as part of its result.
+
+\begin{center}
+\begin{tikzpicture}[node distance=4mm and 6mm]
+\node[mpcore,text width=25mm] (a) {articles};
+\node[mpstep,text width=39mm,above right=of a] (o) {\code{article_observations}};
+\node[mpstep,text width=39mm,right=of a] (p) {\code{sentiment_predictions}};
+\node[mpstep,text width=39mm,below right=of a] (h) {\code{historical_provenance}};
+\node[mpcore,text width=26mm,right=12mm of p] (r) {\code{agent_runs}};
+\node[mpstep,text width=18mm,below=of r] (s) {reports};
+\draw[mproute] (a)--(o);
+\draw[mproute] (a)--(p);
+\draw[mproute] (a)--(h);
+\draw[mproute] (r)--(s);
+\end{tikzpicture}
+\end{center}
+\shown{backend/app/news_repository.py}{save_documents}{167}{174}
+This branch inserts the canonical article and, for an import, its provenance. Upstream \code{matching_ids} looks within the ticker and live/historical scope. It considers canonical URLs, title matches and dataset record identity. A title match needs at least five words and further date or publisher checks. The transaction reserves the writer before checking. On reimport the prior historical row stays in place.
+\shown{backend/app/sentiment_repository.py}{read_analysis}{63}{67}
+The prediction query pulls records for the company, current model revision and token cap. The lookup then uses document ID and text hash. See Question 31 for the rest of the cache decision.
+
+\question{9}{Why do we need ten scored documents?}
+The old Microsoft run had \textbf{13 available, five eligible and five scored}. The other eight provided context. Available counts the window before selection, eligible can enter sentiment analysis, and scored has a current prediction. The working target is the smaller of the configured minimum and the selected cap. The final warning still uses the configured minimum, normally ten.
+\shown{backend/app/agents/workflow.py}{assess_evidence}{176}{184}
+The status is insufficient below ten, but a run can return usable evidence. If the user requests synthesis, even a small nonempty scored sample can produce a limited report. Ten is an engineering threshold for coverage. It cannot tell us whether the sample represents the market.
+\follow{10}{How does FinBERT read the eligible headlines?}

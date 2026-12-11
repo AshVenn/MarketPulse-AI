@@ -1,0 +1,8 @@
+{
+  "analysis_mode": "historical",
+  "as_of_date": "2026-12-06",
+  "lookback_days": 30,
+  "max_documents": 50,
+  "collection_mode": "cached_only",
+  "refresh": false
+}

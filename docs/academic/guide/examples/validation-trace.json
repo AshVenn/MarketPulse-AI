@@ -1,0 +1,6 @@
+{
+  "node": "validate_synthesis",
+  "status": "error",
+  "decision": "repair_synthesis",
+  "reason": "Numerical claims belong to the verified statistics"
+}

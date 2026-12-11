@@ -1,0 +1,13 @@
+{
+  "id": "fe784728...",
+  "ticker": "NVDA",
+  "source": "historical_dataset",
+  "title": "[publisher headline removed]",
+  "publisher": "defenseworld.net",
+  "url": "[article URL removed]",
+  "published_at": "2026-12-05T10:46:00Z",
+  "collected_at": "2026-12-11T11:18:03.686473Z",
+  "sentiment_eligible": true,
+  "sentiment_text": "[publisher headline removed]",
+  "historical": {"publication_date": "2026-12-05", "external_id": "804203745151a3d889ebf291227f0ce9eef37806", "dataset_name": "Webz.io Financial News"}
+}

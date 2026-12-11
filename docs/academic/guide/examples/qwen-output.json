@@ -1,0 +1,6 @@
+{
+  "citations": ["D1", "D2", "D4"],
+  "key_findings": [{"citations": ["D1"], "text": "A headline from defenseworld.net reports a trim of NVIDIA holdings by CKW Financial Group, labeled neutral."}],
+  "limitations": ["Opposing sentiment labels do not establish factual contradictions."],
+  "risk_factors": []
+}

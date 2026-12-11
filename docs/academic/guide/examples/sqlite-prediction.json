@@ -1,0 +1,11 @@
+{
+  "document_id": "fe784728...",
+  "max_tokens": 128,
+  "predicted_label": "neutral",
+  "probability_positive": 0.19231797754764557,
+  "probability_negative": 0.05341067910194397,
+  "probability_neutral": 0.754271388053894,
+  "confidence": 0.754271388053894,
+  "sentiment_score": 0.1389072984457016,
+  "error": null
+}

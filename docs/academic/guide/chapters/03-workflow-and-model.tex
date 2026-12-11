@@ -1,45 +1,79 @@
-\unit{Understand LangGraph and agentic behavior}{Predict which nodes will run before reading the recorded trace.}
-\lesson{Vocabulary in the implementation}
-\begin{tabularx}{\linewidth}{@{}p{32mm}Y@{}}\toprule
-Term & Meaning here\\\midrule
-State & Shared request, evidence counts, attempts, failures, warnings and output.\\
-Node and update & A function does one operation and returns changes to the state.\\
-Edge & A legal transition to another node.\\
-Conditional edge & A routing function reads state and chooses a permitted outgoing edge.\\
-Trace & Record of actions actually taken, including reasons, counts and timing.\\
-Termination & The graph finishes after preparing evidence or finalizing a report. Collection and repair have explicit budgets.\\\bottomrule
+\unit{Why does the workflow need to adapt?}{The next operation depends on what the current run has found.}
+\question{17}{Why is FinBERT only one step?}
+FinBERT answers ``What is the sentiment of this text?'' The application must also decide whether it has a text at all, whether it already scored it, whether a source failed, and whether a generated report can be shown. A fixed pipeline might call its sources and models every time. MarketPulse adapts those steps to the request and stored evidence.
+
+\question{18}{What is LangGraph?}
+A \textbf{state} is the data carried through a run. A \textbf{node} is one operation. An \textbf{edge} connects operations. A \textbf{conditional edge} chooses its destination from the state. For example, a rule can send stored texts with missing predictions to scoring, and ready predictions straight to aggregation. Q20 shows this rule in the real graph. Ordinary Python can implement these decisions. LangGraph gives the run explicit boundaries, named operations and a way to connect fixed and conditional steps. MarketPulse records its own local trace in SQLite.
+
+\question{19}{What does a real agent state contain?}
+\shown{backend/app/agents/state.py}{AgentState (type definition)}{39}{54}
+The request and counts describe the current work. Collection rounds and source failures describe past attempts. \texttt{sentiment} stores the summary, \texttt{quality} describes the sample, and \texttt{evidence} stores the package. A separate part of the same state holds the optional report job. A node returns updates. \texttt{NodeTrace.finish} also appends the node, timings, counts, decision and reason.
+\sample{trace-score}{Saved NVIDIA first historical run, inspect trace excerpt.}
+At first there are 31 eligible texts and zero scores. Scoring adds 31 predictions, aggregation builds the summary, and assessment finds the sample reached ten. The separate synthesis request then stores a validated report linked to this run.
+\follow{20}{Which rules connect these steps?}
+
+\clearpage
+\question{20}{How does LangGraph select the next step?}
+\shown{backend/app/agents/workflow.py}{build_graph}{259}{277}
+\shown{backend/app/agents/workflow.py}{inspect_data}{58}{68}
+\texttt{START} can enter data inspection or synthesis for a saved run. The graph registers each operation by name. Inspect calculates a working target equal to the smaller of ten and the document cap. In automatic mode it can collect if no round has run and the eligible count is below target, or if refresh was requested. Otherwise it scores pending text if scores are below target and the model is available. A sufficient scored count sends the run to aggregation and defers remaining scores.
+\begin{center}
+\small\sffamily
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Inspect $\rightarrow$ collect & First round, then inspect again\\
+Inspect $\rightarrow$ score or reuse & Both paths lead to aggregation and evidence assessment\\
+Assess $\rightarrow$ follow-up & One GDELT recency search if needed and allowed, then inspect again\\
+Assess $\rightarrow$ package & End, or save evidence and start optional synthesis\\
+Synthesis $\rightarrow$ validate & Finish, or repair once and check again before ending\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Assessment can order a follow-up only after GDELT returned a healthy or empty first result and eligible coverage is still low. No follow-up after HTTP 429, cached-only, model unavailability, or exhaustion of the two-round budget. \texttt{build\_graph} wires those decisions and calls \texttt{compile()}. The run has an additional recursion limit of 24. Python conditions choose every route.
+
+\clearpage
+\question{21}{What happens in different situations?}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{35mm}YY@{}}
+\toprule
+Situation & Route & Outcome\\
+\midrule
+Current predictions & Inspect $\rightarrow$ aggregate & Phase 7 Microsoft reused five predictions. Zero source and model calls.\\
+Missing predictions & Inspect $\rightarrow$ score $\rightarrow$ aggregate & An isolated copy of the same five Microsoft records needed one FinBERT batch. Zero source calls.\\
+Empty evidence & Inspect $\rightarrow$ aggregate $\rightarrow$ prepare & Tesla returned insufficient data. Synthesis was requested and skipped without an Ollama chat.\\
+GDELT rate limit & Collect $\rightarrow$ inspect $\rightarrow$ assess & Controlled HTTP 429 test. One round with two adapter requests. Five stored predictions survived. No follow-up.\\
+Invalid synthesis & Validate $\rightarrow$ repair $\rightarrow$ validate $\rightarrow$ finish & Controlled Ollama scenario. An unknown citation then invalid JSON yielded a failed report after two chats.\\
+\bottomrule
 \end{tabularx}
 
-\lesson{Work five routing scenarios}
-\begin{enumerate}[label=\Alph*.]
-\item \textbf{Current scores already exist.} Stored Microsoft evidence routed from inspection to aggregation, assessment and preparation. Five scores were reused.
-\item \textbf{Evidence exists but scores are missing.} Inspection sent five eligible Microsoft headlines to FinBERT. Then the workflow aggregated, assessed and prepared the evidence.
-\item \textbf{Coverage is low and collection is allowed.} The first automatic round can collect and return to inspection. In the controlled GDELT 429 test the source entered cooldown and follow-up was suppressed. A healthy initial GDELT response may allow one recency follow-up if the target remains unmet.
-\item \textbf{No eligible evidence.} The real empty Tesla scenario prepared insufficient evidence. With synthesis requested it saved a skipped outcome without an LLM call.
-\item \textbf{Historical window.} The NVIDIA run checked imported evidence and reused 31 scores. Its forced cached-only policy excluded source requests.
-\end{enumerate}
+\medskip
+These are the actual outcomes in the Phase 7 scenario records. The first three used local application execution. The two controlled tests injected failures to exercise the real graph branches. Even if every node runs as expected, the evidence status can still be \texttt{insufficient\_data}. If ten scored documents survive a source or analysis failure, the result can be \texttt{partial}.
+\sample{trace-reuse}{Saved Phase 7.3 NVIDIA replay, selected fields.}
+The replay uses its stored predictions and skips the scoring node. In historical mode, every route stays within local evidence. Cached-only still permits new FinBERT scoring when stored text has no current prediction.
+\shown{backend/app/collectors/base.py}{SourceHttpClient.get}{107}{115}
+The HTTP client reads \texttt{Retry-After}, sets a local cooldown and raises early on a 429 if the request was told to stop. Collection records that error and preserves other evidence.
+\answer{Professor question. Can the model decide to search the web?}{No. Only the configured collection nodes can do that. The historical request disables collection, and the synthesis step receives only a selected evidence package.}
+\follow{22}{Once the evidence is ready, what can Qwen3 add?}
 
-A conceptual fixed workflow would always collect, score and generate. The implementation can aggregate immediately, skip collection, or skip synthesis. Ordinary Python conditions could implement these decisions. LangGraph expresses the state update and transition structure separately, so branches can be inspected and reused.
+\unit{How does the system write an evidence-based report?}{Our numbers come from Python. The language model explains the selected evidence.}
+\question{22}{Why use Qwen3?}
+FinBERT scores individual headlines. Qwen3 helps a reader combine those observations into an executive summary, findings, drivers, and risks. A local instruct model can follow a request for English prose in a fixed JSON shape. We chose it to keep the project local and free of paid APIs. Python supplies the verified statistics, limits, and source links. If the language model fails, the evidence and statistics are still available.
 
-\lesson{Where to look}
-At \repo{backend/app/agents/workflow.py}{\code{backend/app/agents/workflow.py}}, read \code{build_graph}, \code{inspect_data} and \code{assess_evidence}. Then compare the saved expected routes and actual traces. Routing predicates are deterministic. Model output can still vary.
+\question{23}{What are Qwen3 and Ollama?}
+Qwen3 is the model. Ollama loads it and serves a local HTTP API. Qwen3's Transformer decoder predicts the next token from the prompt and tokens generated so far. The installed \texttt{qwen3:4b-instruct} uses a GGUF package with \texttt{Q4\_K\_M} mixed quantization. Quantization stores many weights with fewer bits, reducing memory needs and possibly affecting output quality. Here the package uses mostly four-bit weights with different precision for some weights. The recorded package was 2.50 GB in decimal units. The Phase 7 machine had an i5-11400H, 15.84 GiB RAM and an RTX 3050 Ti with 4 GiB VRAM. Ollama 0.40.21 reported 2.34 GB in VRAM for the loaded model in the post-run observation.
 
-\unit{Understand Qwen3 and local inference}{Explain the difference between a model's parameters and the settings used to run it.}
-\lesson{A generator and its runtime}
-FinBERT encodes the complete headline and chooses among three labels. Qwen3 predicts a next token conditioned on the prompt and previously generated tokens. A prompt contains the task, constraints and input evidence. Evidence conditioning means the generation sees selected titles and labels that it can cite. Ollama loads the local model and serves a loopback chat API. Its HTTP response contains generated content and inference metadata.
+\question{24}{Which Qwen3 settings did we use?}
+\sample{ollama-options}{Recorded settings in the request shape, with messages and schema shown separately.}
+\shown{backend/app/services/ollama.py}{OllamaClient.chat}{52}{61}
+\texttt{/api/chat} takes model, messages and a JSON schema under \texttt{format}. Temperature 0.2 reduces variation. \texttt{num\_ctx=4096} sets the context budget and \texttt{num\_predict=512} caps output tokens. A short output budget can cut off JSON. The request disables streaming and thinking. The app leaves \texttt{top\_p} and \texttt{top\_k} to Ollama, uses a 120-second timeout and one local slot, and permits one repair. Model identity and size can change through configuration.
 
-Parameters are learned numerical values in the network. The installed model has a 4.0B parameter designation. GGUF packages model weights and metadata. Q4\_K\_M reduces effective weight precision with a predominantly four-bit mixed quantization scheme, reducing storage and memory at a possible quality cost. The installed package was 2.497 GB on disk. Phase 7 recorded 2.34 GB in VRAM from a 3.53 GB resident allocation.
+\clearpage
+\question{25}{What information does Qwen3 receive?}
+\sample{prompt}{Saved Phase 7 English user-message excerpt. Publisher headline redacted.}
+The system message tells Qwen3 how to write and cite. The user message carries the company, scope, limitations, and selected records. Historical requests include their UTC window. Scored headlines carry a FinBERT label. SEC records can provide context, and they cannot support sentiment drivers. The app supplies only evidence that fits. It orders scored items first, masks figures in titles as \texttt{[figure]}, shortens long titles, stops at a conservative UTF-8 byte budget, and assigns \texttt{D1}, \texttt{D2}, and so on. The original titles and URLs remain available to the application.
+\shown{backend/app/services/synthesis.py}{build_prompt}{127}{142}
+\texttt{allowed} is the mapping from prompt IDs to evidence records. The English schema makes those IDs the allowed citation values. Masking reduces opportunities to copy unchecked figures. It also limits quantitative verification.
 
-\lesson{Explain the actual settings}
-\begin{tabularx}{\linewidth}{@{}p{39mm}Y@{}}\toprule
-Setting & What changing it could do\\\midrule
-Temperature 0.2 & Changes sampling variability. Smaller values favor probable continuations. It does not certify accuracy.\\
-Context window 4,096 & Bounds input and generation context. A larger window could accommodate more evidence and increase memory use.\\
-Maximum output 512 & Longer output can cost time. A smaller budget can truncate a structured response.\\
-One repair & A further attempt may recover a failed response at added cost. The one-attempt limit bounds the work.\\
-JSON and think=false & The request asks for the schema and disables thinking output for the configured model. The app still validates the result.\\\bottomrule
-\end{tabularx}
-
-The application sets these options explicitly. The configuration supplies them to the Ollama client, and the synthesis nodes limit repair. Other sampling options are unspecified by the application. The architecture and learned weights come from the model provider. Phase 7 measured 19.15 generated tokens per second on the accepted request, with no systematic parameter optimization.
-
-\callout{Defense answer}{Use two models because they solve distinct inference tasks. FinBERT keeps the label space fixed for every headline. Optional Qwen3 generation turns selected evidence into an explanation the reader can inspect.}
+\question{26}{What does Qwen3 return?}
+\sample{qwen-output}{Selected fields from the accepted NVIDIA historical repair.}
+Ollama wraps a JSON string in \texttt{message.content}. Python parses it. The complete draft includes a summary, cited findings and optional drivers, risks, and limitations. Here \texttt{D1} ties the sentence to the saved neutral prediction in Q13. Once verified structurally, the backend resolves IDs to original evidence and attaches its own figures and URLs. The language model's output is a draft until validation finishes.
+\follow{27}{What can go wrong even with a schema and an evidence list?}

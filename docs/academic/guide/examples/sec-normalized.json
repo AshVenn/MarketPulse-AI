@@ -1,0 +1,9 @@
+{
+  "ticker": "MSFT",
+  "source": "sec_edgar",
+  "title": "Microsoft (MSFT) \u2014 SEC Form 8-K (0001193125-26-448357)",
+  "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526448357/0001193125-26-448357-index.htm",
+  "published_at": "2026-11-05T11:01:52Z",
+  "sentiment_eligible": false,
+  "sentiment_text": null
+}

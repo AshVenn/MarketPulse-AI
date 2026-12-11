@@ -1,58 +1,79 @@
-\unit{Understand the experimental results}{For each experiment, say what was measured and what the result establishes.}
-\lesson{A. Does FinBERT match external labels?}
-The evaluation sampled 200 single-entity SEntFiN headlines with seed 42 and stratified by reference label. The model agreed with 153 labels, giving 76.5\% accuracy and macro F1 of 0.7687. In the confusion matrix read the row as the reference and the column as the prediction. For positive headlines, 48 of 72 were correctly identified and 22 were predicted neutral. A negative warning was predicted neutral at 91.7\% confidence. Confidence describes one model's distribution. Accuracy compares predictions with references.
-\[
- \mathrm{Accuracy}=\frac{\mathrm{correct}}{N},\quad
- P=\frac{TP}{TP+FP},\quad R=\frac{TP}{TP+FN},\quad
- F_1=\frac{2PR}{P+R}.
-\]
-Macro averaging gives all three classes equal weight. For the positive class, precision is $48/57$ and recall is $48/72$. No normalized exact PhraseBank overlap was found in the checked set. This check does not establish absence of broader training exposure. Entity-level labels and headline tone can also differ.
-
-\lesson{B. Did the graph choose the expected routes?}
-Five specified scenarios measured the selected paths and outcomes. Three ran on real evidence or inference and two controlled HTTP or Ollama failure. All five matched. This is a targeted software result. Unseen transition sequences still require verification.
-
-\lesson{C. Did generated reports pass structural validation?}
-The same frozen Microsoft evidence was used for five initial requests and four repairs. All 9 drafts parsed as JSON, and all 70 citation ID occurrences referred to supplied records. One of five reports passed. The eight draft rejections triggered the numerical guard, which tests application policy rather than complete factual correctness. These results describe a single evidence scope and prompt configuration.
-
-\lesson{D. Did the citations support the claims?}
-An AI-assisted human review compared 15 claim entries with three unique headlines. Ten were supported, four partial and one unsupported. The 93.33\% at-least-partially-supported share includes partial support. Repetition, numerical placeholders and unequal groups limit inference. The review does not establish an improvement in semantic grounding after structural validation.
+\unit{How do the components communicate?}{Follow the NVIDIA request from the Run Agent button back to the dashboard.}
+\question{33}{What happens when I click Run Agent?}
+\shown{frontend/app/agent/page.tsx}{execute}{57}{63}
+The frontend sends a \texttt{POST} to \path{/api/agent/run/NVDA} with query options. It sets \texttt{synthesize=true} when requested and sends English. The saved demo used the same route and scope. On failure the UI displays the error and clears its pending flag.
+\sample{request}{Actual historical NVIDIA options from the saved run, with synthesis requested in the demonstration.}
+\shown{backend/app/api/agent.py}{run_agent}{26}{33}
+FastAPI and Pydantic validate the company and options. Historical requests force English. The route provides the graph with the database, collection, local scoring, and Ollama. The UI stores the reply and selects its run ID.
+\sample{api-result}{Saved Phase 7.3 NVIDIA API response excerpt after the successful repair.}
+\texttt{completed} describes the evidence workflow. \texttt{generated} and \texttt{passed} describe the optional report. The full response also includes summary statistics, a trace and resolved citations.
 
 \clearpage
-{\sffamily\bfseries\color{Blue} Unit 8 \quad Performance and reproducibility\par}
-{\sffamily\bfseries\color{Navy}\LARGE Interpreting the remaining experiments\par}
-\lesson{E. How much computation did reuse avoid?}
-The test compared new and cached API operations. FinBERT used three warmed paired measurements of the same five items. The median new and reused durations were 249.0 ms and 24.4 ms, giving $249.0/24.4\approx10.2$. For Qwen3 the comparison used a single accepted new generation at 17.83 s and three cached requests with a 43.5 ms median. Those hits made zero additional chat calls. Converting units before dividing gives the reported approximate $409\times$ result. These ratios apply to the recorded laptop and workload. The Qwen3 ratio excludes failed generations and should not be generalized.
+\question{34}{How does the final architecture fit together?}
+\studysketch
+\begin{enumerate}
+\item \textbf{Inputs.} Automatic live mode can fetch GDELT news and SEC filing metadata. Historical analysis reads separately imported Webz.io evidence. Cached-only mode reads from SQLite and may score missing text.
+\item \textbf{Analysis.} Python filters, deduplicates and selects inputs. FinBERT scores eligible text. The aggregator computes statistics. LangGraph decides when those steps run and saves the evidence.
+\item \textbf{Optional report.} Qwen3 receives a bounded prompt through Ollama. Python validates the result and builds the final citations. The saved report remains linked to the run used to derive it.
+\item \textbf{Local interface.} FastAPI returns evidence and status to Next.js for tables, charts, citations, and execution history. SQLite stores the records, model attempts, runs and reports. All processing can run locally. In live mode, HTTP ingestion reaches only the configured sources.
+\end{enumerate}
+\sample{aggregate}{Saved historical NVIDIA company summary, selected fields.}
+Here 31 scored records cover all 31 eligible headlines. Four labels are positive, 13 negative and 14 neutral. The mean score is about \(-.347\). This describes the selected headlines in this date window. It does not measure price direction or all coverage of NVIDIA.
+\follow{35}{How well did the classifier perform on labelled headlines?}
 
-\lesson{F. Could a fixed dataset run offline?}
-The historical test first imported 50 dated records and inserted zero new records on reimport. NVIDIA was the only company with at least ten scored articles. All 31 scores were reused on a subsequent request without external financial collection. A separate real historical report passed after one repair. This establishes reproducibility for the selected setup and demonstrates feasible coverage for NVIDIA. It does not change the five-experiment Microsoft acceptance rate or provide evidence of adequate coverage across companies.
+\unit{How do we know the project works?}{Use separate checks for predictions, workflow paths and generated claims.}
+\question{35}{How did we evaluate FinBERT?}
+We kept the pretrained weights fixed. From SEntFiN we selected 200 headlines by label with seed 42, then compared predicted labels with human reference labels. We used SEntFiN for the main comparison because Financial PhraseBank is related to FinBERT training. The exact normalized-title overlap check found zero matches in this sample. That check alone cannot rule out all training overlap.
+\shown{evaluation/evaluate_finbert.py}{main}{106}{111}
+\shown{evaluation/evaluate_finbert.py}{main}{127}{136}
+\noindent\begin{minipage}[c]{.43\linewidth}
+\centering\includegraphics[width=\linewidth,height=55mm,keepaspectratio]{figures/finbert_confusion_matrix.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{.54\linewidth}
+\small Rows are reference labels and columns are predictions. The diagonal counts correct answers. Of 200 predictions, 153 were correct and 47 wrong. Accuracy \(=153/200=76.5\%\). Macro precision, recall, F1 were \textbf{.7794, .7696, .7687}.
+\par For positive, 48 were true positives, 9 false positives and 24 false negatives. Precision \(=48/57\) and recall \(=48/72\). F1 combines them as \(2PR/(P+R)\). Macro averages give each class equal weight. The most common mistake was positive $\rightarrow$ neutral (22).
+\end{minipage}
+\par\smallskip A small headline sample cannot represent all financial text, companies, or time periods.
 
-\lesson{Read the three denominators correctly}
-\begin{tabularx}{\linewidth}{@{}p{35mm}Y@{}}\toprule
-Value & What it answers\\\midrule
-76.5\% & How many selected SEntFiN labels matched FinBERT's predictions?\\
-20\% & How many initial report experiments ended with an accepted report, including the allowed repairs?\\
-66.67\% & How many reviewed claim entries had full support from their cited evidence?\\\bottomrule
-\end{tabularx}
+\question{36}{How did we evaluate LangGraph?}
+\shown{evaluation/evaluate_agent.py}{scenario_row}{72}{75}
+The test requires the expected node order and all scenario checks to pass. All five did. Three used real local execution and two injected failures. This measures routing and termination.
 
-\callout{Use the right evidence}{Passing software tests checks implementation behavior. The recorded verification included 67 backend and three frontend tests, lint, TypeScript, production build and SQLite checks. None of these measures classifier accuracy or whether a generated statement follows from its citation.}
+\clearpage
+\question{37}{How did we evaluate Qwen3?}
+\noindent\begin{minipage}[c]{.49\linewidth}
+\centering\includegraphics[width=\linewidth,height=47mm,keepaspectratio]{figures/qwen3_validation_outcomes.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{.48\linewidth}
+\small The five frozen Microsoft experiments made nine model calls and returned nine parseable JSON drafts. All 70 citation ID occurrences were valid. One report passed the full structural checks. Four repairs produced no additional accepted report. Final acceptance was \(1/5=20\%\). Eight drafts broke the numeric guard.
+\end{minipage}
+\par\smallskip JSON, valid IDs and structural acceptance measure different stages. Claim support requires reading the cited evidence.
 
-\unit{Understand and navigate the source code}{Follow the data first, then trace where execution can branch.}
-\small
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{60mm}Y@{}}\toprule
-File and entry point & Contract to follow\\\midrule
-\path{backend/app/main.py}, \code{create_app} & Startup creates services and initializes API routes. Follow settings and injected transports into the request handlers.\\
-\path{backend/app/companies.py} & Settings supply a registry of symbols, names, aliases and SEC identifiers. The collector uses these inputs to query each company.\\
-\path{backend/app/services/collection.py}, \code{normalize_article} & The adapters return source-specific data. The collection service turns it into cleaned, filtered company evidence.\\
-\path{backend/app/news_repository.py}, \code{save_documents} & Normalized documents enter a write transaction. Inspect \code{matching_ids} and the saved article and observation records.\\
-\path{backend/app/services/finbert.py}, \code{FinBERT.predict} & Eligible article ID/text pairs enter the tokenizer and model. The service returns probabilities, label, score and confidence.\\
-\path{backend/app/services/sentiment.py}, \code{summarize} & Workflow reads records and valid predictions. The function computes totals, means, coverage and groups.\\
-\path{backend/app/agents/state.py}, \path{backend/app/agents/workflow.py} & Read \code{build_graph}, \code{inspect_data}, \code{assess_evidence} and \code{prepare_evidence}. State enters each node, which records an update and a route.\\
-\path{backend/app/services/synthesis.py}, \code{build_prompt} & The saved run yields bounded evidence JSON, identifiers and a schema. \code{validate_synthesis} checks the returned draft.\\
-\path{backend/app/services/ollama.py}, \path{backend/app/agents/synthesis_nodes.py} & The client translates the request to local Ollama. \code{generate_synthesis}, \code{validate_output} and \code{repair_synthesis} control report outcomes.\\
-\path{backend/app/sentiment_repository.py}, \path{backend/app/report_repository.py} & \code{read_analysis} and \code{find_report} check reuse identity and supply stored predictions or a validated report.\\
-\path{scripts/import_historical_news.py}, \path{backend/app/agents/schemas.py} & \code{normalize_row} and \code{import_file} validate archive data. \code{AnalysisWindow} supplies the fixed date bounds used by \code{scoped_records}.\\\bottomrule
-\end{tabularx}
-\normalsize
+\question{38}{How did we check factual grounding?}
+\textbf{Supported} means the source backs the claim. \textbf{Partially supported} means it backs some detail but the claim adds or overstates something. \textbf{Unsupported} means the evidence does not back it. \textbf{Contradicted} means the evidence says the opposite. \textbf{Not assessable} means there is too little information to decide.
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Drafts & Supported & Partial & Unsupported & Contradicted & Not assessable\\
+\midrule
+Accepted (3 claims) & 2 & 1 & 0 & 0 & 0\\
+Rejected (12 claims) & 8 & 3 & 1 & 0 & 0\\
+Total (15 claims) & 10 & 4 & 1 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+The AI-assisted human review used three unique headlines and included repeated claims. The past-record example in Q30 was partial. The fragment \texttt{Down [figure]} was unsupported because it gave no subject. Number placeholders limit quantitative checks. \(\frac{14}{15}=93.33\%\) had at least partial support. Full support was \(10/15=66.67\%\). These rates describe the reviewed claims. They do not measure factual accuracy for future reports or establish a reliable difference between accepted and rejected drafts.
 
-\lesson{Read two decisions out loud}
-\code{inspect_data} reads evidence and eligible scores, compares them with the request and policy, then chooses whether to collect, classify or reuse. \code{validate_output} checks the draft returned by the previous node, records the errors, and selects repair only while its single attempt remains available.
+\question{39}{What did historical analysis demonstrate?}
+The four pinned archives produced a 50-headline local sample. NVIDIA had 31 qualifying records, Apple 9, Tesla 5, Amazon 3 and Microsoft 2. The counts reflect the archives, company matching and filtering. Only NVIDIA reached ten. Reimport inserted zero duplicates. The historical path made zero external financial requests. Its first NVIDIA draft failed the numeric check, then the single repair passed with three valid IDs. That run was separate from the five Phase 7 experiments. The demo shows repeatable access to saved evidence and bounded execution. It provides no new classifier benchmark, current-market estimate or price forecast.
+
+\unit{The final question}{How much can the workflow decide for itself?}
+\question{40}{Is MarketPulse AI truly autonomous?}
+Autonomy means having some freedom to decide what action to take. A fixed automation runs the same steps every time. An adaptive workflow chooses among given steps. A goal-directed planner can build a sequence of steps to meet a goal. A more self-directed system may set new subgoals, find tools, or update its policy. MarketPulse has freedom at the level of execution.
+\shown{backend/app/agents/workflow.py}{assess_evidence}{183}{198}
+Read it from top to bottom. Cached-only blocks collection. HTTP 429 blocks follow-up even when there is little evidence. The round cap gives the workflow a hard stop. A missing model calls for returning the available evidence. If GDELT responded and the eligible sample remains low, the workflow tries a recency search. \texttt{next\_step} carries that decision to the conditional edge in Q20.
+
+\callout{Bounded operational autonomy}{MarketPulse AI is an adaptive agentic workflow with limited autonomy. It chooses how to execute its tasks within predefined goals, tools and rules.}
+In the demo, it checks the state, scores only when needed, reuses current results on replay, tries one repair after a bad draft, and stops. You provide the ticker, dates and objective. Python defines available tools and stopping rules. Qwen3 writes within those rules. The system cannot set its own goals, invent tools, create arbitrary plans, or learn new decision rules during a run.
+
+\answer{My defense answer.}{``I can point to the rules and to the trace. The workflow changes what it does when the data or the model changes. I decide which actions it can take and when it has to stop.''}

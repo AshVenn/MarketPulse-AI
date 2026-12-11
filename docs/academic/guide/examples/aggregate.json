@@ -1,0 +1,9 @@
+{
+  "total_documents": 31,
+  "eligible_documents": 31,
+  "scored_documents": 31,
+  "label_counts": {"positive": 4, "negative": 13, "neutral": 14},
+  "mean_sentiment": -0.3466955680219877,
+  "mean_confidence": 0.8075479490141715,
+  "coverage": 1.0
+}

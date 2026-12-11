@@ -1,32 +1,69 @@
 \clearpage
 \phantomsection
-\markboth{Final revision}{}
-\addcontentsline{toc}{chapter}{Final revision summary}
-{\sffamily\bfseries\color{Navy}\LARGE Final revision summary\par}
-\lesson{The complete mental model}
-Sources provide evidence. FinBERT interprets individual eligible texts. LangGraph decides which operation is necessary in the observed state. Qwen3 turns prepared records into readable intelligence. Validation checks the draft against defined constraints. Caching avoids repeated inference. Historical analysis freezes evidence dates and removes dependency on live collection during the run.
-
-\lesson{Formulas to remember}
-\[
- p_i=\frac{e^{z_i}}{\sum_j e^{z_j}},\quad
- \widehat y=\arg\max_i p_i,\quad s=p_{\rm pos}-p_{\rm neg},\quad c=\max_i p_i.
-\]
-\[
- \bar s=\frac{\sum_i s_i}{n_{\rm scored}},\quad
- \mathrm{coverage}=\frac{n_{\rm scored}}{n_{\rm eligible}},\quad
- \mathrm{speedup}=\frac{T_{\rm new}}{T_{\rm cached}}.
-\]
-
-\lesson{Settings and results}
-\begin{tabularx}{\linewidth}{@{}p{33mm}Y@{}}\toprule
-Topic & Defense reminder\\\midrule
-FinBERT & CPU, batch 8, cap 128. 76.5\% accuracy, macro F1 0.7687 on 200 selected headlines.\\
-LangGraph & Deterministic routes. Five of five expected scenarios. At most two collection rounds in qualifying automatic runs.\\
-Qwen3 & 4B Instruct, Q4\_K\_M, 0.2 temperature, 4,096 context, 512 output and one repair. 1/5 reports accepted. All 9 drafts parsed and all 70 citation ID occurrences matched supplied records.\\
-Factual support & 10/15 supported, 4/15 partial, 1/15 unsupported. AI-assisted human review with only three unique headlines.\\
-Reuse & Approx.\ $10.2\times$ for three warmed FinBERT pairs and $409\times$ for one accepted Qwen3 generation versus three hits.\\
-Historical demo & NVDA, December 6, 2026 UTC, 30 days, max 50. Import 50 once, zero on repeat. Reuse 31 scores with zero external collection.\\\bottomrule
+\addcontentsline{toc}{chapter}{Quick revision \enspace Project mental model}
+\markboth{Quick revision}{}
+{\sffamily\bfseries\color{Navy}\LARGE Project mental model\par}
+\studysketch
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+GDELT & Discovery headlines. A seen date indicates discovery, with publication still unknown.\\
+SEC EDGAR & Official filing metadata. Keep it as context.\\
+Webz.io & Pinned historical headlines with original publication dates and provenance.\\
+Python and SQLite & Normalize, filter, deduplicate, store evidence, aggregate and validate.\\
+FinBERT & Predict positive, negative or neutral on eligible text.\\
+LangGraph & Select collection, scoring, reuse, report generation, repair or stop by rule.\\
+Qwen3 / Ollama & Generate local JSON prose from selected evidence. Attach approved references in Python.\\
+FastAPI and Next.js & Run or read saved analyses, display results, charts, citations and trace.\\
+\bottomrule
 \end{tabularx}
 
-\lesson{What you can conclude}
-Coverage can be uneven and ten scored items is a heuristic. Classifier scores describe selected headlines. Structural validity and citation identity leave semantic review necessary. MarketPulse AI exhibits \textbf{bounded operational autonomy} through predefined, deterministic conditional execution.
+\subsection*{Main formulas}
+\[
+ p_i=\frac{e^{z_i}}{\sum_j e^{z_j}},\qquad
+ \widehat y=\operatorname*{arg\,max}_i p_i,\qquad
+ c=\max_i p_i,\qquad s=p_{\rm pos}-p_{\rm neg}.
+\]
+\[
+ \bar s=\frac{\sum s}{n_{\rm scored}},\qquad
+ \bar c=\frac{\sum c}{n_{\rm scored}},\qquad
+ \text{coverage}=\frac{n_{\rm scored}}{n_{\rm eligible}}.
+\]
+The score ranges from \(-1\) to \(+1\). Confidence is the winning class probability. Context-only records stay outside the coverage denominator. When a denominator is zero, that metric is null.
+
+\subsection*{Settings to remember}
+\textbf{FinBERT} \enspace 12 layers, hidden size 768, 12 attention heads. Pinned safetensors, CPU, batches of 8, cap 128 tokens, evaluation mode and no gradients.
+
+\textbf{Qwen3} \enspace \texttt{qwen3:4b-instruct}, GGUF Q4\_K\_M via local Ollama. Temperature 0.2, context 4096, output limit 512. One repair. Verified numbers and source URLs come from Python.
+
+\textbf{Workflow} \enspace Presentation threshold of ten scored documents. Automatic collection can use at most two rounds. Cached-only is the default, and historical mode enforces it.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Quick revision \enspace Results and defense}
+{\sffamily\bfseries\color{Navy}\LARGE Results and defense\par}
+\subsection*{What we measured}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+FinBERT & 153/200 correct on SEntFiN (76.5\%); macro F1 .7687.\\
+LangGraph & Five expected routes matched, including two controlled failures.\\
+Qwen3 & Nine JSON drafts, 70 valid ID occurrences, 1/5 accepted. Zero additional acceptances from the four repairs in Phase 7.\\
+Claim support & 10 supported, 4 partial, 1 unsupported out of 15. Both accepted and rejected drafts had partial claims.\\
+Cache timings & \(10.2\times\) in three paired scoring trials. About \(409\times\) compares one accepted new report with three cached requests.\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Historical NVIDIA demonstration}
+Ticker \texttt{NVDA}. Reference date December 6, 2026 UTC. Lookback 30 calendar days, November 7 to December 6 inclusive. Cap 50, cached-only. Thirty-one eligible headlines, all scored, from the 50-record import. Zero external financial calls. First draft rejected, single repair passed with three valid IDs. A replay reused 31 predictions.
+
+\subsection*{Where to open the code}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+Input & \path{backend/app/collectors/gdelt.py}, \path{backend/app/services/preprocessing.py}\\
+Scoring and storage & \path{backend/app/services/finbert.py}, \path{backend/app/sentiment_repository.py}\\
+Decisions and report & \path{backend/app/agents/workflow.py}, \path{backend/app/services/synthesis.py}\\
+Click to result & \path{frontend/app/agent/page.tsx}, \path{backend/app/api/agent.py}\\
+\end{tabularx}
+
+\subsection*{What to say about the limits}
+Selected headlines miss some coverage. Ten is a presentation threshold. GDELT can rate-limit and EDGAR gives context. The grounding sample used AI-assisted human review, three unique headlines, repeated claims and masked numbers. A valid ID can still accompany a weak claim. Partial support cannot be counted as full factual accuracy. This project summarizes evidence about sentiment and makes no stock-price forecast.
+
+\callout{Final defense answer}{MarketPulse AI has bounded operational autonomy. It chooses among allowed actions based on its state. We define the goal, available tools, rules, and stopping points in advance.}

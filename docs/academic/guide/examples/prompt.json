@@ -1,0 +1,4 @@
+{
+  "company": "Microsoft",
+  "documents": [{"id": "D1", "title": "[publisher headline removed]", "kind": "scored_headline", "publisher": "fool.com", "source": "gdelt", "label": "negative"}]
+}

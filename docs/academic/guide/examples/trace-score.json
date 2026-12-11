@@ -1,0 +1,5 @@
+{
+  "node": "inspect_data",
+  "output_counts": {"available": 31, "selected": 31, "eligible": 31, "scored": 0, "pending": 31},
+  "decision": "score_missing"
+}

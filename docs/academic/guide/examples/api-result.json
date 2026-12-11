@@ -1,0 +1,8 @@
+{
+  "run_id": "c12235b5-f33c-4093-925c-9c5add9de2f3",
+  "ticker": "NVDA",
+  "status": "completed",
+  "analysis_mode": "historical",
+  "evidence_quality": {"eligible_documents": 31, "scored_documents": 31},
+  "report": {"report_id": "d0d609da-09b3-4e47-b74c-cdd38641cbf6", "generation_status": "generated", "validation_status": "passed"}
+}

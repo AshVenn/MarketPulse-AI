@@ -1,0 +1,50 @@
+\unit{Understand FinBERT from beginning to end}{Derive the label, signed score and confidence from one saved prediction.}
+\lesson{From a headline to logits}
+\begin{enumerate}
+\item The evidence service supplies eligible nonempty headline text and an article ID.
+\item The tokenizer splits text into subwords, maps them to integer IDs and inserts model-specific special tokens. Padding aligns examples in the current batch, and an attention mask marks meaningful positions. Inputs longer than 128 tokens are truncated.
+\item Token and position embeddings supply numerical representations. BERT encoder layers contextualize each position using surrounding tokens. The three-class head maps the encoded sequence representation to one raw logit per class.
+\item Softmax maps logits to nonnegative values that sum to one. Increasing one logit relative to the others increases its share. Adding the same constant to all logits leaves the distribution unchanged.
+\end{enumerate}
+
+\lesson{Work the saved NVIDIA prediction}
+Record \code{fe784728} has stored probabilities (rounded) $p_{\rm pos}=0.192318$, $p_{\rm neg}=0.053411$, $p_{\rm neu}=0.754271$. These probabilities come from the output head followed by softmax. The saved prediction stores the probabilities. It does not supply the original logits.
+\[
+ p_i=\frac{e^{z_i}}{\sum_j e^{z_j}},\quad
+ \arg\max(p)=\mathrm{neutral},\quad
+ s=0.192318-0.053411=+0.138907,\quad
+ c=0.754271.
+\]
+The label reflects the single highest component. The signed score compares positive with negative. A neutral label can therefore coexist with a positive signed score. Confidence measures the largest model probability. Accuracy measures agreement across a labeled test set.
+
+\lesson{Find the inference path}
+\repo{backend/app/services/finbert.py}{\code{backend/app/services/finbert.py}} loads the pinned tokenizer and model in \code{_load_model}. \code{FinBERT.predict} batches and scores inputs. The helper \code{prediction_from_probabilities} maps label IDs, computes argmax, score and confidence, and returns a prediction.
+\begin{lstlisting}
+encoded = tokenizer(texts, padding=True, truncation=True,
+                    max_length=self.max_tokens, return_tensors="pt")
+logits = model(**encoded).logits
+probabilities = torch.softmax(logits, dim=-1).tolist()
+\end{lstlisting}
+\small The excerpt condenses the production call by naming the current batch's texts \code{texts}. The actual inference loop uses \code{torch.inference_mode()}, CPU execution and evaluation mode.
+
+\clearpage
+{\sffamily\bfseries\color{Blue} Unit 3 \quad Worked interpretation\par}
+{\sffamily\bfseries\color{Navy}\LARGE From one score to a company summary\par}
+\lesson{What is reused?}
+The service stores the current class, probabilities, confidence, score, model identity and timestamp. The repository checks the document, text hash, weight revision and token limit before reusing a prediction. If the eligible text changes, storing it under the same article identity does not make the previous score current. Scores are document-specific and can remain reusable in different runs.
+
+\lesson{What is aggregated?}
+For scores $s_1,\ldots,s_n$ across unique analyzed articles, average them using $\bar{s}=\sum_i s_i/n$. Also count the predicted labels. A neutral label can have a nonzero score, so neither the mean nor the label counts alone reconstruct the other. Coverage is scored records divided by eligible records. A publisher can contribute several headlines, and some records can have several source observations.
+
+In the NVIDIA window all 31 eligible records were scored, so coverage was $31/31=100\%$. The distribution was 4 positive, 13 negative and 14 neutral. The mean signed score was $-0.346696$. The confidence and coverage of the sample do not establish that these headlines represent the market.
+
+\lesson{Explain the settings without describing training}
+\begin{tabularx}{\linewidth}{@{}p{36mm}Y@{}}\toprule
+What to name & What it means here\\\midrule
+Pretrained weights & ProsusAI/finbert at pinned revision \path{0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031}.\\
+Encoder and head & The pretrained model has 12 layers, 768 hidden dimensions, 12 heads, 512 positions and 109,484,547 parameters. The task head produces three logits.\\
+Inference choices & CPU and local safetensors, default batches of 8, application token limit of 128. The 512-position architecture is distinct from the application cap.\\
+Evaluation mode & Turns off training behaviors such as dropout. Inference mode avoids autograd bookkeeping. The project did not update the weights.\\\bottomrule
+\end{tabularx}
+
+\callout{Self-check}{If the most probable class is neutral, can the score be negative? Yes. For example, neutral can exceed both directional probabilities while the negative probability still exceeds the positive one.}

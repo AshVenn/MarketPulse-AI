@@ -1,0 +1,40 @@
+\unit{Academic defense questions}{Practice short explanations from evidence. Give the reason, then name the boundary.}
+\lesson{Evidence and classification}
+\qa{1. Why did the project need an agentic workflow?}{The correct next operation changes with the evidence state. Stored scores support reuse, missing scores need inference and unavailable sources require a partial-result path. The graph makes these choices explicit.}
+\qa{2. Why GDELT and SEC EDGAR?}{GDELT discovers headlines from news coverage. EDGAR provides official metadata about corporate filings. Their roles are complementary in the stored evidence.}
+\qa{3. Why is EDGAR context-only?}{The collector reads filing metadata such as form and date. These fields describe an official event but do not provide substantive headline text for polarity classification.}
+\qa{4. Why FinBERT instead of generic BERT?}{FinBERT provides a financial-domain encoder with a trained three-class sentiment head. The implementation needed direct class probabilities and locally runnable weights.}
+\qa{5. Did you train either model?}{No. The project integrated fixed pretrained models. The tokenizer cap, batch size and generation parameters are application inference settings.}
+\qa{6. What are those inference settings?}{FinBERT uses CPU batches of eight and truncation at 128 tokens. Qwen3 uses temperature 0.2, context 4,096, at most 512 generated tokens and one repair.}
+\qa{7. How does softmax work?}{It exponentiates each logit and divides by the sum across all logits. The outputs sum to one and preserve the ordering of the logits.}
+\qa{8. Why subtract negative probability?}{The difference gives a signed direction on $[-1,1]$. It preserves a polarity distinction even when neutral is the most probable label.}
+\qa{9. Can neutral have a nonzero score?}{Yes. In our saved NVIDIA example neutral had the largest probability. The positive probability still exceeded the negative one by about 0.139.}
+\qa{10. Is confidence the same as accuracy?}{Confidence is the model's largest assigned probability for an individual example. Accuracy compares all predictions against reference labels across a sample.}
+
+\clearpage
+{\sffamily\bfseries\color{Blue} Unit 10 \quad Defense questions continued\par}
+\lesson{Orchestration and local generation}
+\qa{11. Why use LangGraph if Python conditions work?}{The conditions are still written in Python. LangGraph lets the implementation describe paths, state and stopping rules explicitly and trace the branches taken.}
+\qa{12. What determines the route?}{Request options, eligible counts, current scores, attempted operations and source failures. Predicates in the graph choose a permitted transition.}
+\qa{13. Where does the application adapt?}{It reacts to the observed evidence and source state by selecting predefined actions. The NLP models classify or generate within those actions.}
+\qa{14. Why two models?}{The encoder assigns comparable labels to individual headlines. The generator writes a variable-length synthesis over selected evidence. Each task has a separate evaluation.}
+\qa{15. Why Qwen3 4B?}{The installed compact model fit the local deployment and supported structured generation through Ollama. Its size made the design practical on the available hardware.}
+\qa{16. Why quantization?}{Quantization reduces the bits needed to represent many weights. It can make local deployment feasible and introduces a possible performance trade-off that this project did not isolate experimentally.}
+\qa{17. What does temperature control?}{It changes how strongly generation favors high-probability tokens. Lowering it can reduce variability. It does not guarantee supported claims.}
+\qa{18. What if a source fails?}{The collector records the failure and preserves other evidence. GDELT throttling activates cooldown and suppresses its follow-up in the current run.}
+\qa{19. Why ten documents?}{The threshold communicates practical coverage in the interface. Independence and representativeness are separate considerations.}
+\qa{20. What happens below ten?}{The workflow retains available scores and shows an insufficient-data warning. If the user requested synthesis, a small nonempty scored sample can produce a limited report. Empty scored evidence skips the LLM.}
+
+\clearpage
+{\sffamily\bfseries\color{Blue} Unit 10 \quad Defense questions continued\par}
+\lesson{Evaluation, reproducibility and autonomy}
+\qa{21. Why add historical analysis?}{The frozen sample makes dates and evidence reproducible even when live endpoints are rate limited or provide too little eligible material.}
+\qa{22. Does valid JSON imply a correct report?}{It confirms parseable structure. Whether a claim follows from a headline requires the evidence comparison.}
+\qa{23. Does a valid citation imply factual correctness?}{It confirms the referenced evidence exists in scope. The claim can add a causal, financial or comparative interpretation that the source never supplied.}
+\qa{24. Why was acceptance 20\%?}{Only one frozen Microsoft experiment passed final validation. Numerical prose triggered every rejection. The rate describes those trials and safeguards, even though every draft parsed.}
+\qa{25. How do structural and semantic validation differ?}{Structural checks test data shape, identifiers and policy. Semantic grounding asks whether the cited evidence supports the specific claim.}
+\qa{26. Is this RAG?}{It conditions generation on evidence retrieved from a saved run. Retrieval here uses structured records and filters. The implementation uses neither vector search nor an LLM that plans its own retrieval.}
+\qa{27. Does it predict prices?}{Its output describes sentiment in selected financial language. The experiments did not evaluate forecasts or returns.}
+\qa{28. What is the main contribution?}{A locally deployable integration of traceable evidence handling, financial NLP, adaptive routing and constrained synthesis with separate measured outcomes.}
+\qa{29. How autonomous is it?}{It has bounded operational autonomy through state-dependent routing. The user supplies the objective and the developer supplies the allowed actions and rules.}
+\qa{30. What would expand its autonomy?}{A controller could select between more tools or plans under an explicit budget. That would require additional oversight and evidence that the broader policy improves outcomes without losing traceability.}

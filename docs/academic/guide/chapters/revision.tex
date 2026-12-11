@@ -1,0 +1,32 @@
+\clearpage
+\phantomsection
+\markboth{Final revision}{}
+\addcontentsline{toc}{chapter}{Final revision summary}
+{\sffamily\bfseries\color{Navy}\LARGE Final revision summary\par}
+\lesson{The complete mental model}
+Sources provide evidence. FinBERT interprets individual eligible texts. LangGraph decides which operation is necessary in the observed state. Qwen3 turns prepared records into readable intelligence. Validation checks the draft against defined constraints. Caching avoids repeated inference. Historical analysis freezes evidence dates and removes dependency on live collection during the run.
+
+\lesson{Formulas to remember}
+\[
+ p_i=\frac{e^{z_i}}{\sum_j e^{z_j}},\quad
+ \widehat y=\arg\max_i p_i,\quad s=p_{\rm pos}-p_{\rm neg},\quad c=\max_i p_i.
+\]
+\[
+ \bar s=\frac{\sum_i s_i}{n_{\rm scored}},\quad
+ \mathrm{coverage}=\frac{n_{\rm scored}}{n_{\rm eligible}},\quad
+ \mathrm{speedup}=\frac{T_{\rm new}}{T_{\rm cached}}.
+\]
+
+\lesson{Settings and results}
+\begin{tabularx}{\linewidth}{@{}p{33mm}Y@{}}\toprule
+Topic & Defense reminder\\\midrule
+FinBERT & CPU, batch 8, cap 128. 76.5\% accuracy, macro F1 0.7687 on 200 selected headlines.\\
+LangGraph & Deterministic routes. Five of five expected scenarios. At most two collection rounds in qualifying automatic runs.\\
+Qwen3 & 4B Instruct, Q4\_K\_M, 0.2 temperature, 4,096 context, 512 output and one repair. 1/5 reports accepted. All 9 drafts parsed and all 70 citation ID occurrences matched supplied records.\\
+Factual support & 10/15 supported, 4/15 partial, 1/15 unsupported. AI-assisted human review with only three unique headlines.\\
+Reuse & Approx.\ $10.2\times$ for three warmed FinBERT pairs and $409\times$ for one accepted Qwen3 generation versus three hits.\\
+Historical demo & NVDA, December 6, 2026 UTC, 30 days, max 50. Import 50 once, zero on repeat. Reuse 31 scores with zero external collection.\\\bottomrule
+\end{tabularx}
+
+\lesson{What you can conclude}
+Coverage can be uneven and ten scored items is a heuristic. Classifier scores describe selected headlines. Structural validity and citation identity leave semantic review necessary. MarketPulse AI exhibits \textbf{bounded operational autonomy} through predefined, deterministic conditional execution.

@@ -194,3 +194,10 @@ MSFT added 11 distinct GDELT headlines and two EDGAR links. Five of those headli
 - Reused the original Phase 7 figures, compiled LangGraph image, and Phase 7.3 dashboard captures. Preserved the measured results and separated the NVIDIA repair outcome from the five Phase 7 generation trials. The demo uses the saved historical report and a disposable SQLite backup. [PowerPoint and regeneration guide](presentation/README.md)
 - Verified the PPTX package, 16:9 geometry, slide numbering, all 29 timed note entries, eight embedded original images, and the editable historical-coverage chart. Rendered and visually reviewed all 29 slides in LibreOffice Impress. Local Microsoft PowerPoint automation was blocked by its activation state.
 - **Phase 8.1 presentation complete.** The final academic report and remaining defense preparation are separate deliverables.
+
+## 2026-12-11 · Phase 8.2 academic report and understanding guide
+
+- Compiled a 34-page English academic report and a separate 17-page understanding guide. Both use the supplied Faculty of Sciences Ben M'Sik logo and existing MarketPulse AI branding. The guide includes the saved FinBERT worked example, the observed workflow routes, 30 defense questions and a final one-page revision sheet. [PDFs and LaTeX build instructions](academic/README.md)
+- Cross-checked the archived measurements, source code, primary papers and official documentation. The older synthesis metrics retain their pre-annotation status field. The documents use the completed annotation metrics for the 15-entry factual-grounding review, and leave both original evidence files intact.
+- Rendered all 51 pages and checked covers, page sizes, equations, diagrams, tables, figure captions, bookmarks and cross-references. The final cached Tectonic build used the existing experimental figures and screenshots. No application or experimental data changes were needed.
+- **Phase 8.2 academic deliverables complete.** The report and guide are available for submission review and defense study.

@@ -1,0 +1,114 @@
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[a4paper,top=24mm,bottom=24mm,left=25mm,right=25mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,tabularx,array,enumitem}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{titlesec,fancyhdr,caption,listings}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks,bookmarksnumbered,pdfencoding=auto]{hyperref}
+\usepackage{url}
+\urlstyle{same}
+\definecolor{Navy}{HTML}{061325}
+\definecolor{Blue}{HTML}{1556BC}
+\definecolor{Cyan}{HTML}{00C5EE}
+\definecolor{Slate}{HTML}{41536F}
+\definecolor{Rule}{HTML}{CED9E9}
+\definecolor{Mist}{HTML}{EBF2FB}
+\definecolor{Ink}{HTML}{182233}
+\color{Ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{1.8em}
+\widowpenalty=9500
+\clubpenalty=9500
+\raggedbottom
+\setlist{itemsep=2pt,topsep=4pt,parsep=2pt,leftmargin=1.6em}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\AssetRoot}{../../..}
+\newcommand{\capture}[1]{\AssetRoot/docs/rapport/captures/#1}
+\newcommand{\figurefile}[1]{\AssetRoot/data/phase7-evaluation/figures/#1}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\repo}[2]{\href{https://github.com/AshVenn/MarketPulse-AI/blob/75af8dc5f3a359e1c93a62c73e9b9fb970c64cc7/#1}{\textcolor{Blue}{#2}}}
+\newcommand{\problem}{How can an AI-driven agent transform heterogeneous, limited and potentially unreliable financial information into structured, evidence-grounded market sentiment intelligence?}
+\newcommand{\documentkind}{Academic Project Report}
+\newcommand{\academicmeta}{
+  \hypersetup{pdftitle={MarketPulse AI - \documentkind},pdfauthor={Zouhairi Youness},
+    pdfsubject={Financial sentiment analysis and evidence-grounded orchestration},
+    colorlinks=true,linkcolor=Blue,citecolor=Blue,urlcolor=Blue}
+}
+\newcommand{\coverpage}{%
+  \hypersetup{pageanchor=false}
+  \begin{titlepage}\thispagestyle{empty}
+  \noindent\begin{minipage}[c]{0.31\textwidth}
+  \includegraphics[width=0.96\linewidth,height=30mm,keepaspectratio]{../assets/fsbm_logo.png}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.65\textwidth}\raggedleft
+  {\sffamily\bfseries\large Faculty of Sciences Ben M'Sik\par}
+  {\sffamily\color{Slate} Master of Excellence in Artificial Intelligence\par}
+  \end{minipage}
+  \par\vspace{10mm}\textcolor{Rule}{\rule{\textwidth}{0.65pt}}\par
+  \vspace{26mm}
+  {\sffamily\bfseries\large\color{Blue}\documentkind\par}
+  \vspace{8mm}
+  \noindent\begin{minipage}[c]{0.78\textwidth}\raggedright
+  {\sffamily\bfseries\color{Navy}\fontsize{43}{49}\selectfont MarketPulse AI\par}
+  \vspace{5mm}
+  {\sffamily\color{Slate}\Large From Financial Information to\\Agentic Market Sentiment Intelligence\par}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.18\textwidth}
+  \includegraphics[width=\linewidth]{\AssetRoot/frontend/public/brand/icon-299.png}
+  \end{minipage}
+  \par\vspace{15mm}\textcolor{Blue}{\rule{32mm}{2pt}}\textcolor{Cyan}{\rule{12mm}{2pt}}\par
+  \vfill
+  \begin{minipage}[t]{.49\textwidth}
+  {\sffamily\color{Slate} Student\par}
+  {\sffamily\bfseries\large Zouhairi Youness\par}
+  \end{minipage}
+  \begin{minipage}[t]{.49\textwidth}
+  {\sffamily\color{Slate} Professor\par}
+  {\sffamily\bfseries\large Chemlal Yman\par}
+  \end{minipage}
+  \par\vspace{12mm}\textcolor{Rule}{\rule{\textwidth}{0.65pt}}\par
+  {\sffamily\color{Slate} Academic year 2026--2027}
+  \vspace{8mm}
+  \end{titlepage}
+  \hypersetup{pageanchor=true}
+}
+\titleformat{\chapter}[display]{\normalfont\sffamily\bfseries\color{Navy}\huge\raggedright}
+  {\color{Blue}\large\chaptertitlename\ \thechapter}{6pt}{}
+\titlespacing*{\chapter}{0pt}{-6pt}{17pt}
+\titleformat{\section}{\sffamily\Large\bfseries\color{Navy}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{Blue}}{\thesubsection}{0.65em}{}
+\titlespacing*{\section}{0pt}{12pt}{5pt}
+\titlespacing*{\subsection}{0pt}{9pt}{4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{Slate} MarketPulse AI}
+\fancyhead[R]{\small\sffamily\color{Slate}\nouppercase{\leftmark}}
+\fancyfoot[R]{\small\sffamily\color{Blue}\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter\enspace #1}{}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\small\sffamily\color{Blue}\thepage}\renewcommand{\headrulewidth}{0pt}}
+\captionsetup{font=small,labelfont={bf,color=Blue},skip=6pt}
+\lstset{basicstyle=\small\ttfamily,backgroundcolor=\color{Mist},frame=single,
+    rulecolor=\color{Rule},breaklines=true,columns=fullflexible,keepspaces=true,
+    showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,aboveskip=8pt}
+\newcommand{\widefigure}[4][0.94]{%
+  \begin{figure}[!htbp]\centering
+  \includegraphics[width=#1\linewidth,height=0.68\textheight,keepaspectratio]{#2}
+  \caption{#3}\label{#4}
+  \end{figure}%
+}
+\newcommand{\callout}[2]{%
+  \par\smallskip\noindent\begingroup\setlength{\fboxsep}{9pt}%
+  \colorbox{Mist}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+  {\sffamily\bfseries\color{Navy}#1}\par #2}}%
+  \endgroup\par\smallskip
+}
+\tikzset{mpstep/.style={draw=Rule,fill=Mist,align=center,minimum height=10mm,
+  inner xsep=4pt,font=\small\sffamily}, mpcore/.style={mpstep,fill=Navy,draw=Navy,text=white},
+  mproute/.style={-{Stealth[length=2.2mm]},semithick,draw=Blue}}

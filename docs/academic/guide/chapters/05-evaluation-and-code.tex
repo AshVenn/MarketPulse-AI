@@ -1,0 +1,58 @@
+\unit{Understand the experimental results}{For each experiment, say what was measured and what the result establishes.}
+\lesson{A. Does FinBERT match external labels?}
+The evaluation sampled 200 single-entity SEntFiN headlines with seed 42 and stratified by reference label. The model agreed with 153 labels, giving 76.5\% accuracy and macro F1 of 0.7687. In the confusion matrix read the row as the reference and the column as the prediction. For positive headlines, 48 of 72 were correctly identified and 22 were predicted neutral. A negative warning was predicted neutral at 91.7\% confidence. Confidence describes one model's distribution. Accuracy compares predictions with references.
+\[
+ \mathrm{Accuracy}=\frac{\mathrm{correct}}{N},\quad
+ P=\frac{TP}{TP+FP},\quad R=\frac{TP}{TP+FN},\quad
+ F_1=\frac{2PR}{P+R}.
+\]
+Macro averaging gives all three classes equal weight. For the positive class, precision is $48/57$ and recall is $48/72$. No normalized exact PhraseBank overlap was found in the checked set. This check does not establish absence of broader training exposure. Entity-level labels and headline tone can also differ.
+
+\lesson{B. Did the graph choose the expected routes?}
+Five specified scenarios measured the selected paths and outcomes. Three ran on real evidence or inference and two controlled HTTP or Ollama failure. All five matched. This is a targeted software result. Unseen transition sequences still require verification.
+
+\lesson{C. Did generated reports pass structural validation?}
+The same frozen Microsoft evidence was used for five initial requests and four repairs. All 9 drafts parsed as JSON, and all 70 citation ID occurrences referred to supplied records. One of five reports passed. The eight draft rejections triggered the numerical guard, which tests application policy rather than complete factual correctness. These results describe a single evidence scope and prompt configuration.
+
+\lesson{D. Did the citations support the claims?}
+An AI-assisted human review compared 15 claim entries with three unique headlines. Ten were supported, four partial and one unsupported. The 93.33\% at-least-partially-supported share includes partial support. Repetition, numerical placeholders and unequal groups limit inference. The review does not establish an improvement in semantic grounding after structural validation.
+
+\clearpage
+{\sffamily\bfseries\color{Blue} Unit 8 \quad Performance and reproducibility\par}
+{\sffamily\bfseries\color{Navy}\LARGE Interpreting the remaining experiments\par}
+\lesson{E. How much computation did reuse avoid?}
+The test compared new and cached API operations. FinBERT used three warmed paired measurements of the same five items. The median new and reused durations were 249.0 ms and 24.4 ms, giving $249.0/24.4\approx10.2$. For Qwen3 the comparison used a single accepted new generation at 17.83 s and three cached requests with a 43.5 ms median. Those hits made zero additional chat calls. Converting units before dividing gives the reported approximate $409\times$ result. These ratios apply to the recorded laptop and workload. The Qwen3 ratio excludes failed generations and should not be generalized.
+
+\lesson{F. Could a fixed dataset run offline?}
+The historical test first imported 50 dated records and inserted zero new records on reimport. NVIDIA was the only company with at least ten scored articles. All 31 scores were reused on a subsequent request without external financial collection. A separate real historical report passed after one repair. This establishes reproducibility for the selected setup and demonstrates feasible coverage for NVIDIA. It does not change the five-experiment Microsoft acceptance rate or provide evidence of adequate coverage across companies.
+
+\lesson{Read the three denominators correctly}
+\begin{tabularx}{\linewidth}{@{}p{35mm}Y@{}}\toprule
+Value & What it answers\\\midrule
+76.5\% & How many selected SEntFiN labels matched FinBERT's predictions?\\
+20\% & How many initial report experiments ended with an accepted report, including the allowed repairs?\\
+66.67\% & How many reviewed claim entries had full support from their cited evidence?\\\bottomrule
+\end{tabularx}
+
+\callout{Use the right evidence}{Passing software tests checks implementation behavior. The recorded verification included 67 backend and three frontend tests, lint, TypeScript, production build and SQLite checks. None of these measures classifier accuracy or whether a generated statement follows from its citation.}
+
+\unit{Understand and navigate the source code}{Follow the data first, then trace where execution can branch.}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{60mm}Y@{}}\toprule
+File and entry point & Contract to follow\\\midrule
+\path{backend/app/main.py}, \code{create_app} & Startup creates services and initializes API routes. Follow settings and injected transports into the request handlers.\\
+\path{backend/app/companies.py} & Settings supply a registry of symbols, names, aliases and SEC identifiers. The collector uses these inputs to query each company.\\
+\path{backend/app/services/collection.py}, \code{normalize_article} & The adapters return source-specific data. The collection service turns it into cleaned, filtered company evidence.\\
+\path{backend/app/news_repository.py}, \code{save_documents} & Normalized documents enter a write transaction. Inspect \code{matching_ids} and the saved article and observation records.\\
+\path{backend/app/services/finbert.py}, \code{FinBERT.predict} & Eligible article ID/text pairs enter the tokenizer and model. The service returns probabilities, label, score and confidence.\\
+\path{backend/app/services/sentiment.py}, \code{summarize} & Workflow reads records and valid predictions. The function computes totals, means, coverage and groups.\\
+\path{backend/app/agents/state.py}, \path{backend/app/agents/workflow.py} & Read \code{build_graph}, \code{inspect_data}, \code{assess_evidence} and \code{prepare_evidence}. State enters each node, which records an update and a route.\\
+\path{backend/app/services/synthesis.py}, \code{build_prompt} & The saved run yields bounded evidence JSON, identifiers and a schema. \code{validate_synthesis} checks the returned draft.\\
+\path{backend/app/services/ollama.py}, \path{backend/app/agents/synthesis_nodes.py} & The client translates the request to local Ollama. \code{generate_synthesis}, \code{validate_output} and \code{repair_synthesis} control report outcomes.\\
+\path{backend/app/sentiment_repository.py}, \path{backend/app/report_repository.py} & \code{read_analysis} and \code{find_report} check reuse identity and supply stored predictions or a validated report.\\
+\path{scripts/import_historical_news.py}, \path{backend/app/agents/schemas.py} & \code{normalize_row} and \code{import_file} validate archive data. \code{AnalysisWindow} supplies the fixed date bounds used by \code{scoped_records}.\\\bottomrule
+\end{tabularx}
+\normalsize
+
+\lesson{Read two decisions out loud}
+\code{inspect_data} reads evidence and eligible scores, compares them with the request and policy, then chooses whether to collect, classify or reuse. \code{validate_output} checks the draft returned by the previous node, records the errors, and selects repair only while its single attempt remains available.

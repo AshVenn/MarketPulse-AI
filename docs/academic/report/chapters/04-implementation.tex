@@ -1,0 +1,61 @@
+\chapter{System implementation}\label{ch:implementation}
+\section{Financial data collection}
+The company registry in \code{backend/app/companies.py} contains precise aliases, ambiguous names and contextual terms. The GDELT adapter builds a company-aware search for English records. The SEC adapter uses a company's filing identifier when available. The collection service calls available adapters concurrently, while each source client controls spacing, timeout and bounded retry. GDELT spacing is at least 5.2 seconds per backend process and EDGAR spacing is at least half a second. A throttled source retains its cooldown and other available evidence remains usable.
+
+\section{Normalization, dates and duplicates}
+\code{normalize_article} in \code{services/collection.py} cleans HTML and whitespace, normalizes timestamps, screens company relevance and sets eligibility. Canonical URL handling removes fragments and known trackers while retaining meaningful parameters. Ambiguous names need explicit ticker or company context. Product-only references need relevant business or market cues. Eligibility requires meaningful eligible text. A filing can contribute context without entering FinBERT.
+
+The live workflow can use original publication time, then source observation time, then collection time for temporal scope. These fields remain separate. Exact ticker and canonical URL match an existing article. An exact normalized title of at least five words can also match under date and provenance rules. For dated items the title rule uses a 24-hour window. If a date is missing, it requires a known matching publisher and distinct channels. The SQLite transaction reserves the writer before merging or adding observations. This supports reproducibility without presuming that paraphrased headlines will deduplicate.
+
+\section{FinBERT inference}
+The classifier service in \code{services/finbert.py} initializes a pretrained tokenizer and sequence classifier from the pinned snapshot. A process lock protects lazy initialization. Safetensors are read locally and the model enters CPU evaluation mode. The tokenizer maps tokens to integer IDs and produces an attention mask. The mask distinguishes padding in each batch from attended positions. Position and token embeddings enter the encoder, and a classification head maps the sequence representation to three real-valued logits. The implementation calls \code{torch.softmax(logits, dim=-1)} across the class dimension and reads \code{id2label} from the model configuration.
+
+\begin{equation}\label{eq:softmax}
+ p_i=\frac{\exp(z_i)}{\sum_j\exp(z_j)},\qquad \widehat y=\arg\max_i p_i.
+\end{equation}
+\begin{equation}\label{eq:score}
+ s=p_{\mathrm{pos}}-p_{\mathrm{neg}},\qquad c=\max_i p_i.
+\end{equation}
+The signed score $s$ is in $[-1,1]$, while $c$ represents the highest assigned class probability. A stored historical NVIDIA prediction with probabilities $(0.192318,0.053411,0.754271)$ in positive, negative and neutral order has label neutral, score $+0.138907$ and confidence $0.754271$. Minor rounding differences reflect stored precision. The score compares the directional probabilities even when neither directional class wins. Confidence is a property of a model output, distinct from agreement with an external reference.
+
+\section{Aggregation and evidence quality}
+\code{summarize} in \code{services/sentiment.py} counts each distinct scored record once in the global aggregate. For a set $S$ of scored records and a nonempty eligible set $E$,
+\begin{equation}\label{eq:aggregate}
+ \bar{s}=\frac{\sum_{i\in S}s_i}{|S|},\qquad
+ \mathrm{coverage}=\frac{|S|}{|E|}.
+\end{equation}
+The mean is null if there are no scores. A source subgroup can include an article once for each distinct provenance channel, so subgroup totals can overlap. Date-series metrics exclude records lacking known publication dates. Publisher diversity and polarity disagreement describe the sample. They do not establish source reliability or factual contradiction. Ten scored documents is the default presentation threshold, and a smaller sample keeps an explicit limitation.
+
+\section{LangGraph state and conditional routing}
+The graph holds request and period, identifiers, observation and prediction counts, attempts, source results, evidence quality, warnings and trace. Services enter using runtime context. \code{inspect_data} finds current scores and determines whether collection or scoring is needed. The working threshold for routing is the smaller of the configured sample minimum and the request cap. Cached-only suppresses collection. Automatic policy can authorize an initial round and a single GDELT recency follow-up if the initial source result was healthy and evidence remains below target. HTTP 429 suppresses follow-up and applies cooldown. \code{analyze_sentiment} records attempted IDs, avoiding repeated scoring in one run. The graph has a recursion limit of 24.
+
+\code{assess_evidence} reviews sample size, source outcomes and quality. \code{prepare_evidence} attaches limitations to the bounded record set. Insufficient evidence can still be summarized when scored headlines exist and synthesis was requested. Empty scored evidence skips generation. With enough scores and an operational failure the run can be marked partial. A successfully completed path stores its trace. Synthesis can begin directly from a saved run, which prevents a later collection from changing the report input.
+
+\section{Qwen3 synthesis through Ollama}
+\code{build_prompt} in \code{services/synthesis.py} constructs system instructions and a user message containing evidence JSON. A byte budget bounds the prompt and reserves room for output and repair. The prompt includes titles, class labels, limitations and identifiers, and treats titles as untrusted inputs. The English prompt masks headline numerals and reserves exact figures for application-rendered statistics. The historical prompt also carries the fixed window and dataset context. The service sends the prompt and schema to Ollama's loopback chat endpoint \cite{ollama}. Qwen3 produces prose fields and references an allowed evidence identifier. The application resolves identifiers to stored source links.
+
+\section{Inference configuration and justification}
+\begin{table}[htbp]\centering\small
+\caption{Application inference limits and their purpose. Architecture and package metadata are listed in Appendix~\ref{app:settings}.}\label{tab:configuration}
+\begin{tabularx}{\linewidth}{@{}p{35mm}p{30mm}Y@{}}\toprule
+Setting & Value & Role and trade-off\\\midrule
+FinBERT batch size & 8 & Amortizes CPU work across texts, with memory use increasing with size.\\
+FinBERT token cap & 128 & Bounds inference length with truncation, which can remove context.\\
+FinBERT execution & CPU, eval mode & Uses pinned weights, padding and explicit masks, with gradients disabled.\\
+Qwen3 temperature & 0.2 & Reduces sampling variability without establishing repeatability.\\
+Ollama context and output & 4,096; 512 tokens & Bound request context and generated length. Longer evidence competes for the same budget.\\
+Ollama execution & Loopback; one slot & Uses a local server, structured JSON, \code{think=false} and non-streaming output.\\
+Default timeout and repair & 120 s; one repair & Bound waiting and repeat generation after rejection.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+These are inference choices. Application code explicitly sets the listed sampling temperature, context and output limits. Other sampling behavior such as top-$p$ and top-$k$ is unspecified by the application. The local Ollama package was selected for resource constraints. Model weights, architecture and pretraining choices came from their respective providers. The project did not tune training settings or systematically optimize runtime values.
+
+\section{Validation and bounded repair}
+The backend checks for a complete JSON response, permitted structure, language, evidence IDs and citation consistency. It rejects model-authored URLs and detectable numerical prose so the verified figures stay under application control. Accepted content is combined with backend statistics and mandatory limitations. A single repair can include the rejection reason and reuse the original evidence. If repair fails, the report records failure while retaining the analysis. This control path regulates the report format and attribution. Section~\ref{sec:semantic} separately examines support for specific claims.
+
+\section{Prediction and report reuse}
+Prediction validity depends on article identity, exact \code{sentiment_text} hash, model and revision, and matching token limit. Before writing a prediction the service rechecks that the text has not changed. A failed scoring attempt preserves an applicable earlier score. Report reuse requires a validated result with matching run, prompt evidence, language, model digest and generation settings. Explicit regeneration creates a separate report. Report cache hits still check model identity. Changed analysis windows produce separate run snapshots, while a qualifying article can retain its document-level prediction.
+
+\section{API and dashboard integration}
+FastAPI validates company selection, scope and policy. The dashboard reads summaries, filtered documents, saved traces and reports through HTTP. It displays numbers from the backend and keeps unknown dates and null scores distinct from neutral predictions. In historical mode it sends the chosen date and lookback through the relevant queries. The interface makes source and date limits visible where users interpret results. Chapter~\ref{ch:ui} follows these operations from the user's perspective.

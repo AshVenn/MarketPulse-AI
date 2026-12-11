@@ -1,0 +1,41 @@
+\unit{Understand evidence grounding and validation}{Trace a real citation and decide how much of its claim the headline supports.}
+\lesson{One accepted Phase 7 example}
+\begin{tabularx}{\linewidth}{@{}p{39mm}Y@{}}\toprule
+Stage & What the record shows\\\midrule
+Original evidence & A headline reported that Microsoft's share price was below its own record high during a technology rally (paraphrased).\\
+Classification & FinBERT labeled it negative.\\
+Prompt identity & \code{D2}, with the figure masked in the title, publisher and label included.\\
+Generated claim & The draft inferred broader market underperformance from the distance below the record high (paraphrased).\\
+Structural check & The ID existed in the prompt and resolved to the stored citation in the accepted report.\\
+Semantic review & Partially supported. A market benchmark and matching comparison period would be needed.\\\bottomrule
+\end{tabularx}
+
+\lesson{Why validate more than one property?}
+JSON parsing establishes that the response can be read. A schema checks expected fields and shapes. Citation checks require a valid ID in the evidence allowlist. Numerical validation preserves the boundary that exact figures come from the backend, and rejects detectable numeric prose. Semantic review checks how the cited text supports the actual proposition. A correctly formatted reference that resolves to a real headline can still be attached to a claim the headline cannot support.
+
+\lesson{What happens after a failure?}
+In Phase 7, an initial Microsoft draft was rejected with the reason \emph{Numerical claims belong to the verified statistics}. The workflow retained the same evidence and appended a correction instruction once. The repair could pass or fail. Failed reports preserve a status and reason, while the underlying analyzed evidence remains usable.
+
+In the AI-assisted human review, 10 of 15 entries were supported, 4 partial and 1 unsupported. The three accepted-report entries included one partial. This comparison does not establish a statistically reliable group difference. The review reused three unique headlines and included repeated claims.
+
+\callout{Try it}{Could a correctly cited headline support current performance relative to a peer if it only describes distance below a former high? Ask for both a benchmark and a comparable measurement period.}
+
+\unit{Understand historical analysis and collection limits}{Separate the five relevant dates before describing a reproducible run.}
+\lesson{Why introduce another evidence mode?}
+GDELT can throttle collection and return records without original publication dates. SEC metadata stays context-only. The Twitter/X assessment checked offline parsing and ended before live access because authorized collection was unestablished under the project's constraints. The bounded RSS study found only two eligible NVIDIA releases and no additional qualifying records in the archived GDELT comparison for the same window. Webz.io provided a dated, pinned complementary snapshot.
+
+\begin{tabularx}{\linewidth}{@{}p{38mm}Y@{}}\toprule
+Time concept & Meaning\\\midrule
+Publication date & The source's original date. Governs historical inclusion.\\
+Collection time & When the source was retrieved. Kept separate from publication.\\
+Import time & When the archive row was loaded locally. Cannot put an older record inside a newer historical window.\\
+Reference date & The last included historic day in UTC.\\
+Execution date & When the graph ran. It does not move the selected historical window.\\\bottomrule
+\end{tabularx}
+
+\lesson{Walk the NVIDIA run}
+The reference date was December 6, 2026 UTC. A 30-day inclusive window starts November 7 at 00:00 UTC. The mode reads imported records, including date-only records with a preserved original date, and excludes future publications and live evidence. Cached-only disables external financial collection. The first import wrote 50 valid dated rows. The same import wrote zero new rows because identity matching is stable within the historical namespace.
+
+NVIDIA had 31 eligible scored articles. AAPL had 9, TSLA 5, AMZN 3 and MSFT 2. Only NVIDIA cleared the heuristic target. A later NVIDIA run reused all 31 predictions, and a separate report passed on its single repair. Predictions can be reused across historical windows when the article and scorer inputs still match. Reports are scoped to the saved run and generation inputs, so the wrong period does not reuse another report.
+
+\callout{Scope of the result}{Historical analysis reproduces a defined evidence sample. A trading backtest requires market outcomes, an explicit trading policy and controls against future information.}

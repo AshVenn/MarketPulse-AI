@@ -1,0 +1,107 @@
+\chapter{Experimental evaluation}\label{ch:eval}
+\section{Environment and questions}
+The evaluations ask whether the classifier agrees with external labels, the graph follows its specified routes, the generator produces acceptable and supported output, reuse reduces latency, and a frozen period can run independently of live sources. Each experiment has its own unit of observation. A scored headline, executed route, generation draft, reviewed claim and timed request are not interchangeable.
+
+The Windows environment used Python 3.11.9, LangGraph 1.2.25, PyTorch 2.15.0+cpu, Transformers 5.25.1 and Ollama 0.40.21. FinBERT ran on CPU with the pinned model revision and configuration in Table~\ref{tab:configuration}. The Qwen3 4B Instruct package used GGUF Q4\_K\_M with the recorded model digest. The laptop and observed memory placement are described in Chapter~\ref{ch:engineering}. Experimental artifacts include \repo{evaluation/RESULTS.md}{the Phase 7 evaluation record} and \repo{docs/rapport/PHASE_7_3_HISTORICAL_ANALYSIS.md}{the separate historical verification record}.
+
+\section{Experiment A: FinBERT classification}
+\textbf{Question and method.} How accurately does the chosen classifier label financial headlines? SEntFiN 1.0 supplies independent reference labels at entity level \cite{sinha2023}. Selection required exactly one annotated entity with a valid label. The evaluation normalized titles, discarded groups with conflicting annotations, and retained one row per remaining group. This left 7,842 eligible headlines. Stratification with seed 42 selected a 200-headline sample of 60 negative, 68 neutral and 72 positive reference labels. The inference path used the existing pretrained model without adapting it to the test sample.
+
+Financial PhraseBank was part of the ProsusAI fine-tuning history \cite{malo2014,prosus}. Comparison to 4,835 unique normalized texts from its 50\%-agreement file found zero exact matches in either the sample or the eligible pool. Normalization addressed punctuation, case, Unicode and whitespace. This check cannot rule out semantic duplication or earlier training exposure.
+
+\textbf{Metrics.} For a class, $TP$, $FP$ and $FN$ count true positives, false positives and false negatives in a one-vs-rest view. Accuracy is the share of all predictions agreeing with the reference. Macro averaging takes the arithmetic mean of the metric computed separately for each class.
+\begin{equation}
+ P=\frac{TP}{TP+FP},\quad R=\frac{TP}{TP+FN},\quad
+ F_1=\frac{2PR}{P+R},\quad F_{1,\mathrm{macro}}=\frac{1}{3}\sum_{k=1}^{3}F_{1,k}.
+\end{equation}
+
+\textbf{Result and interpretation.} There were 153 correct predictions and 47 errors. Accuracy was 76.5\% against a 36.0\% majority-class baseline. Macro precision was 0.7794, macro recall was 0.7696, and macro F1 was 0.7687. Macro averaging makes the minority label contribute equally, so the aggregate is sensitive to behavior on all three classes. Figure~\ref{fig:confusion} shows 22 positive headlines predicted neutral, the largest error cell. The model gave a neutral prediction with 91.7\% confidence for SEntFiN item 9773, a warning to avoid certain banks pending reform that the reference labeled negative. The example illustrates that a confident probability can disagree with a human label.
+
+\widefigure[0.68]{\figurefile{finbert_confusion_matrix.png}}{Recorded confusion matrix for 200 SEntFiN headlines. Rows are reference labels and columns are FinBERT predictions.}{fig:confusion}
+
+\textbf{Limitation.} Single-entity selection reduces one source of disagreement but does not make headline-level polarity identical to entity-level sentiment. The metrics summarize the stratified evaluation subset. They do not establish accuracy on unrelated companies, full documents, or future samples.
+
+\section{Experiment B: Adaptive routing}
+\textbf{Question and method.} Can the graph adapt to changes in existing evidence and service availability? Five scenarios specified the expected route and outcome in advance. Three used real application operations, including actual FinBERT inference for missing scores. Controlled HTTP and Ollama responses reproduced the two failure cases in Table~\ref{tab:routes}.
+\begin{table}[htbp]\centering\small
+\caption{Expected structural routes and observed outcomes in the five Phase 7 scenarios. Every case matched its expected sequence.}\label{tab:routes}
+\begin{tabularx}{\linewidth}{@{}p{30mm}p{55mm}Y@{}}\toprule
+Case & Expected path & Observed outcome\\\midrule
+Stored scores, real & Inspect, aggregate, assess, prepare & Five scores reused with no collection or classification.\\
+Missing scores, real & Inspect, score, aggregate, assess, prepare & Five scores created in one CPU batch.\\
+Empty Tesla, real & Inspect, aggregate, assess, prepare, synthesis gate, finalize & Report skipped with zero scored evidence and no LLM call.\\
+GDELT 429, controlled HTTP & Inspect, collect, inspect, aggregate, assess, prepare & One initial request, cooldown on the second run, and no follow-up.\\
+Invalid draft, controlled Ollama & Generate, validate, repair, validate, finalize & Unknown citation and invalid repair JSON rejected.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Result and limitation.} Five of five cases matched the expected route and outcome. This shows that the implementation can branch as specified under the tested conditions. It is a scenario-level software observation and says little about the frequency of those failures in production or their impact under untested sequences.
+
+\section{Experiment C: Structural validation}\label{sec:structural}
+\textbf{Question and method.} How consistently does Qwen3 produce a report that passes the implemented safeguards? Five forced English generations reused a frozen Microsoft run from October 19 through December 3, 2026 UTC. The same configuration supplied 13 available records and five eligible and scored records. Three scored headlines were negative and two neutral, with a mean of $-0.531804$. Publication dates were unknown for all five. The prompt contained eight records, including three context entries. Each experiment could use one repair.
+
+\textbf{Result.} Five initial requests and four repairs produced nine actual local model calls. All nine drafts parsed as JSON. All 70 citation ID occurrences matched supplied evidence. Three citations in the accepted report resolved to stored HTTP(S) links. Only one report passed final validation, on its first attempt. All eight rejected drafts triggered the numerical prose guard and one repair also failed the English-language heuristic. None of the four repairs added another accepted report. The application preserved backend statistics and limitations across all five results. Figure~\ref{fig:qwenoutcomes} shows final report outcomes using experiments as the denominator.
+
+\widefigure[0.89]{\figurefile{qwen3_validation_outcomes.png}}{Final outcomes of five frozen Microsoft synthesis experiments. Zero repairs yielded an additional acceptance.}{fig:qwenoutcomes}
+
+\textbf{Interpretation and limitation.} The 20\% acceptance rate is a practical limit under this model, evidence and guard configuration. The numeric policy prevents figures in generated prose, so a rejection does not establish that every rejected numerical statement was factually false. The nine drafts offer repeated observations under one evidence set rather than evidence of behavior across unrelated market conditions.
+
+\clearpage
+\section{Experiment D: Semantic factual grounding}\label{sec:semantic}
+\textbf{Question and method.} Can each generated claim be justified by what its cited headline actually says? An AI-assisted human factual-grounding review assessed 15 claim entries from one accepted report and rejected drafts. It was not a fully independent human evaluation. The entries cited three unique headlines and three exact claim texts occurred twice. Numerical placeholders restricted verification of exact quantities. The denominator includes repeat entries.
+
+\begin{table}[!htbp]\centering\small
+\caption{Factual-grounding judgments by report origin. Counts describe reviewed entries.}\label{tab:grounding}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Judgment & All & Accepted report & Rejected drafts\\\midrule
+Supported & 10/15 & 2/3 & 8/12\\
+Partially supported & 4/15 & 1/3 & 3/12\\
+Unsupported & 1/15 & 0/3 & 1/12\\
+Contradicted & 0/15 & 0/3 & 0/12\\
+Not assessable & 0/15 & 0/3 & 0/12\\\bottomrule
+\end{tabular}
+\end{table}
+
+\widefigure[0.89]{\figurefile{qwen3_factual_grounding.png}}{AI-assisted human review of 15 claim entries. The sample included repeated claims and only three unique headlines.}{fig:grounding}
+
+\textbf{Interpretation.} The result in Figure~\ref{fig:grounding} gives 66.67\% fully supported, 26.67\% partially supported and 6.67\% unsupported. The 93.33\% at-least-partially-supported share combines complete and incomplete support. It is not factual accuracy. One accepted-report claim interpreted a price below its record as underperformance relative to the broader market. The source supported distance from a record. A market benchmark and comparison period were missing. Citation validity therefore does not guarantee semantic factual support, and structural validation does not eliminate hallucinations.
+
+\textbf{Limitation.} Both groups contained partial support. The small and unequal groups in Table~\ref{tab:grounding}, repeated claims and shared headlines are insufficient to establish a statistically reliable difference between accepted and rejected outputs. Annotation was AI-assisted and no independent inter-annotator reliability estimate was obtained.
+
+\section{Experiment E: Computational efficiency}\label{sec:cache}
+\textbf{Question and method.} How much time can matching stored outputs save? For FinBERT, the API operations used five warmed inputs, with three paired new/cached measurements. For Qwen3, timings compare one accepted new report against three requests that reused the same validated report. Cache hits still looked up model identity. The reuse factor is $T_{\mathrm{new}}/T_{\mathrm{cached}}$, using recorded medians where applicable.
+
+\begin{table}[htbp]\centering\small
+\caption{Observed latency of new work and reuse. The Qwen3 new-generation row is one observation.}\label{tab:latency}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Operation & New & Reused & Observed factor\\\midrule
+FinBERT, three pairs & 249.0 ms & 24.4 ms & $10.2\times$\\
+Qwen3, one new and three cached & 17.83 s & 43.5 ms & $\approx409\times$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\widefigure[0.90]{\figurefile{cache_performance_comparison.png}}{Phase 7 cache measurements on one laptop. Panels use separate latency axes.}{fig:cache}
+
+\textbf{Result and limitation.} The three report hits made zero additional chat calls. Figure~\ref{fig:cache} and Table~\ref{tab:latency} indicate the usefulness of reuse on constrained hardware. The approximate $409\times$ value compares one accepted new generation with three cached requests, excludes four failed generations and must not be generalized. The FinBERT ratio describes three paired warmed measurements.
+
+\section{Experiment F: Historical analysis}
+\textbf{Question and method.} Can a fixed snapshot support offline analysis and a valid report? The Phase 7.3 verification imported the dated Webz.io subset twice into a copy of the evaluation database. It used the inclusive November 7 through December 6, 2026 UTC window, cached-only execution and a cap sufficient to cover the sample. The verification transport would fail on any financial collection request. Ollama remained a real local service for synthesis.
+
+\begin{table}[htbp]\centering\small
+\caption{Available, eligible and scored historical documents in the fixed window. Equal counts in a row describe the selected snapshot.}\label{tab:historical}
+\begin{tabular}{@{}lrrrl@{}}\toprule
+Company & Available & Eligible & Scored & Evidence status\\\midrule
+NVDA & 31 & 31 & 31 & Completed\\
+AAPL & 9 & 9 & 9 & Insufficient\\
+TSLA & 5 & 5 & 5 & Insufficient\\
+AMZN & 3 & 3 & 3 & Insufficient\\
+MSFT & 2 & 2 & 2 & Insufficient\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Results.} The first import inserted 50 documents and the second inserted zero. NVIDIA alone crossed the threshold. Of 31 scores from 28 publishers, four were positive, thirteen negative and fourteen neutral, for a mean of $-0.346696$. No external financial collection requests were made. The first NVIDIA Qwen3 draft triggered the numerical guard. One repair passed structural validation with three valid citation IDs. A subsequent cached-only execution reused all 31 predictions. A 2025 historical window returned no evidence. The NVIDIA report is a separate observation from the five Microsoft baseline experiments.
+
+\textbf{Interpretation and limitation.} Exact provenance and dates make the workflow repeatable within the chosen evidence window. The observed coverage is uneven and the selected archive sample does not establish coverage for every company or period. The accepted repair establishes feasibility for this example, with semantic support still requiring independent examination.
+
+\section{Software verification}
+The final Phase 7.3 verification recorded 67 passing backend tests and three passing frontend tests. Lint, TypeScript and the production build passed. SQLite returned \code{ok} and no foreign-key violations on the verification copy. The application was exercised in Light and Dark with historical mode, original source links, saved report and trace. The check recorded no external browser requests and no uncaught page errors. Original experimental files were preserved. These checks establish properties of the software and its stored evidence independently of classification accuracy or report factual support.

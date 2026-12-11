@@ -1,0 +1,45 @@
+\unit{Understand LangGraph and agentic behavior}{Predict which nodes will run before reading the recorded trace.}
+\lesson{Vocabulary in the implementation}
+\begin{tabularx}{\linewidth}{@{}p{32mm}Y@{}}\toprule
+Term & Meaning here\\\midrule
+State & Shared request, evidence counts, attempts, failures, warnings and output.\\
+Node and update & A function does one operation and returns changes to the state.\\
+Edge & A legal transition to another node.\\
+Conditional edge & A routing function reads state and chooses a permitted outgoing edge.\\
+Trace & Record of actions actually taken, including reasons, counts and timing.\\
+Termination & The graph finishes after preparing evidence or finalizing a report. Collection and repair have explicit budgets.\\\bottomrule
+\end{tabularx}
+
+\lesson{Work five routing scenarios}
+\begin{enumerate}[label=\Alph*.]
+\item \textbf{Current scores already exist.} Stored Microsoft evidence routed from inspection to aggregation, assessment and preparation. Five scores were reused.
+\item \textbf{Evidence exists but scores are missing.} Inspection sent five eligible Microsoft headlines to FinBERT. Then the workflow aggregated, assessed and prepared the evidence.
+\item \textbf{Coverage is low and collection is allowed.} The first automatic round can collect and return to inspection. In the controlled GDELT 429 test the source entered cooldown and follow-up was suppressed. A healthy initial GDELT response may allow one recency follow-up if the target remains unmet.
+\item \textbf{No eligible evidence.} The real empty Tesla scenario prepared insufficient evidence. With synthesis requested it saved a skipped outcome without an LLM call.
+\item \textbf{Historical window.} The NVIDIA run checked imported evidence and reused 31 scores. Its forced cached-only policy excluded source requests.
+\end{enumerate}
+
+A conceptual fixed workflow would always collect, score and generate. The implementation can aggregate immediately, skip collection, or skip synthesis. Ordinary Python conditions could implement these decisions. LangGraph expresses the state update and transition structure separately, so branches can be inspected and reused.
+
+\lesson{Where to look}
+At \repo{backend/app/agents/workflow.py}{\code{backend/app/agents/workflow.py}}, read \code{build_graph}, \code{inspect_data} and \code{assess_evidence}. Then compare the saved expected routes and actual traces. Routing predicates are deterministic. Model output can still vary.
+
+\unit{Understand Qwen3 and local inference}{Explain the difference between a model's parameters and the settings used to run it.}
+\lesson{A generator and its runtime}
+FinBERT encodes the complete headline and chooses among three labels. Qwen3 predicts a next token conditioned on the prompt and previously generated tokens. A prompt contains the task, constraints and input evidence. Evidence conditioning means the generation sees selected titles and labels that it can cite. Ollama loads the local model and serves a loopback chat API. Its HTTP response contains generated content and inference metadata.
+
+Parameters are learned numerical values in the network. The installed model has a 4.0B parameter designation. GGUF packages model weights and metadata. Q4\_K\_M reduces effective weight precision with a predominantly four-bit mixed quantization scheme, reducing storage and memory at a possible quality cost. The installed package was 2.497 GB on disk. Phase 7 recorded 2.34 GB in VRAM from a 3.53 GB resident allocation.
+
+\lesson{Explain the actual settings}
+\begin{tabularx}{\linewidth}{@{}p{39mm}Y@{}}\toprule
+Setting & What changing it could do\\\midrule
+Temperature 0.2 & Changes sampling variability. Smaller values favor probable continuations. It does not certify accuracy.\\
+Context window 4,096 & Bounds input and generation context. A larger window could accommodate more evidence and increase memory use.\\
+Maximum output 512 & Longer output can cost time. A smaller budget can truncate a structured response.\\
+One repair & A further attempt may recover a failed response at added cost. The one-attempt limit bounds the work.\\
+JSON and think=false & The request asks for the schema and disables thinking output for the configured model. The app still validates the result.\\\bottomrule
+\end{tabularx}
+
+The application sets these options explicitly. The configuration supplies them to the Ollama client, and the synthesis nodes limit repair. Other sampling options are unspecified by the application. The architecture and learned weights come from the model provider. Phase 7 measured 19.15 generated tokens per second on the accepted request, with no systematic parameter optimization.
+
+\callout{Defense answer}{Use two models because they solve distinct inference tasks. FinBERT keeps the label space fixed for every headline. Optional Qwen3 generation turns selected evidence into an explanation the reader can inspect.}

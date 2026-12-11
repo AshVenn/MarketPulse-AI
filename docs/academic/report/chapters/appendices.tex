@@ -1,0 +1,39 @@
+\chapter{Model and runtime inventory}\label{app:settings}
+\begin{table}[htbp]\centering\small
+\caption{Architectural values, installed package metadata and inference configuration.}\label{tab:inventory}
+\begin{tabularx}{\linewidth}{@{}p{37mm}Y@{}}\toprule
+Component & Verified inventory\\\midrule
+Pretrained FinBERT & \code{ProsusAI/finbert}, BERT sequence classifier, 12 layers, hidden size 768, 12 heads, FFN width 3,072 and 512 positions. Total measured parameters 109,484,547.\\
+Weight identity & \path{0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031}. Local safetensors. CC BY-NC-SA 4.0 weights.\\
+FinBERT runtime & CPU, batch size 8 and input cap 128. Pad within the batch and truncate at the cap. Use \code{eval()} and \code{torch.inference_mode()}. The class order is positive, negative, neutral.\\
+Qwen3 package & \code{qwen3:4b-instruct}, 4.0B designation, GGUF Q4\_K\_M, 2,497,293,803 bytes. Local Ollama 0.40.21.\\
+Package digest & \path{0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0}\\
+Runtime request & Temperature 0.2, \code{num_ctx=4096}, \code{num_predict=512}, structured JSON, English default, \code{think=false}, no streaming.\\
+Resource bounds & Default one generation slot, 120-second timeout, and at most one repair.\\
+Recorded throughput & The accepted Phase 7 request generated at 19.15 tokens per second.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Architecture and model package values come from the cached snapshot and recorded manifest. Runtime choices come from \repo{backend/app/config.py}{application configuration}, \repo{backend/app/services/finbert.py}{the classifier service}, \repo{backend/app/services/ollama.py}{the Ollama client}, and \repo{backend/app/agents/synthesis_nodes.py}{the synthesis nodes}. Table~\ref{tab:inventory} identifies the values used for the measured runs. The runtime permits configuration overrides where documented. None were optimized through local model training.
+
+\chapter{Complete compiled workflow}\label{app:graph}
+Figure~\ref{fig:compiled} is the final compiled diagram. Its conditional transitions are programmed in \code{build_graph}. Historical mode restricts the collection policy without changing the node or edge set. The saved-run generation entry and optional synthesis after evidence persistence both terminate through report finalization.
+\widefigure[0.59]{\capture{04_orchestration_agentique/08b_graphe_langgraph_current.png}}{Final LangGraph export with 14 nodes including start and end, and 21 transitions. The Phase 4 figure is a separate historical record.}{fig:compiled}
+
+\chapter{Reproducing the historical demonstration}\label{app:reproduction}
+Use the saved Phase 7.3 database with a separate destination for live demonstration. The disposable copy protects the verification record. The reproduction requires a local environment that already has the recorded database. The archive preparation and import-only instructions are documented in the \repo{docs/rapport/PHASE_7_3_HISTORICAL_ANALYSIS.md}{Phase 7.3 verification record}.
+
+\begin{lstlisting}
+.\.venv\Scripts\python.exe -m backend.verify_finbert copy-database data/phase7-3-verification/historical.sqlite3 data/phase8-2/defense.sqlite3
+$env:MARKETPULSE_DATABASE_PATH = (Resolve-Path 'data/phase8-2/defense.sqlite3').Path
+$env:HF_HUB_OFFLINE = '1'
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+\end{lstlisting}
+In another terminal, start the dashboard from the repository root.
+\begin{lstlisting}
+Set-Location frontend
+$env:NEXT_TELEMETRY_DISABLED = '1'
+$env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8000'
+npm.cmd run dev -- --hostname 127.0.0.1 --port 3000
+\end{lstlisting}
+Open NVIDIA in the dashboard. Select Historical, December 6, 2026 UTC and 30 days. In AI Agent set the document cap to 50 and leave synthesis off. Run cached-only and inspect 31 reused predictions. Inspect the saved evidence and report using the same Historical scope. The report snapshot has ID \path{d0d609da-09b3-4e47-b74c-cdd38641cbf6}. Use Figures~\ref{fig:historicaloverview} and~\ref{fig:historicaltrace} as a demonstration fallback.

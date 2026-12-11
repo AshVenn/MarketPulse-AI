@@ -1,0 +1,19 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Financial news arrives through sources with different publication practices, access limits and levels of relevance. This project investigates how an AI-driven workflow can turn that uneven material into company-level sentiment intelligence whose evidence remains inspectable. MarketPulse AI normalizes and deduplicates article metadata, scores eligible headlines with the pretrained FinBERT classifier, and uses LangGraph to decide when to reuse predictions, collect evidence or stop. A local Qwen3 model served through Ollama optionally synthesizes selected evidence. The application verifies structured output and citation identifiers, controls the display of numerical statistics, and permits one repair.
+
+The evaluation separates classification, orchestration, generation, factual support and latency. On 200 single-entity SEntFiN headlines, FinBERT reached 76.5\% accuracy and a macro F1 of 0.7687. Five predefined routing scenarios matched their expected paths. All nine local generation drafts parsed as JSON and all seventy citation identifier occurrences matched supplied evidence, yet only one of five reports passed final validation. An AI-assisted human review found ten supported, four partially supported and one unsupported claim among fifteen reviewed entries.
+
+An offline historical mode imported fifty dated headlines. Thirty-one scored NVIDIA headlines met the indicative coverage target, and a cached execution reused every prediction without external financial collection. Only NVIDIA reached the target in that snapshot. Small samples, uneven source coverage and the difference between valid references and supported claims limit interpretation. The resulting system demonstrates bounded operational autonomy through deterministic, state-dependent orchestration on local hardware.
+
+\textbf{Keywords.} Agentic AI, financial sentiment analysis, FinBERT, LangGraph, evidence grounding, historical analysis, local inference.
+
+\section*{Abbreviations}
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+API & Application programming interface\\
+BERT & Bidirectional Encoder Representations from Transformers\\
+EDGAR & Electronic Data Gathering, Analysis, and Retrieval\\
+LLM & Large language model\\
+UTC & Coordinated Universal Time\\
+VRAM & Video random-access memory\\\bottomrule
+\end{tabularx}

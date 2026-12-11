@@ -1,0 +1,51 @@
+\unit{Understand the complete project}{Follow one request from a company selector to an evidence-linked result.}
+\lesson{One sentence}
+MarketPulse AI turns selected financial headlines into traceable sentiment summaries by choosing when to collect, score, reuse and optionally generate a report.
+
+\lesson{One paragraph}
+\problem\ A headline classifier handles only the text it receives. MarketPulse AI first establishes which evidence belongs to a company and period. LangGraph inspects stored evidence and chooses among predefined actions. FinBERT scores eligible headlines, and the application computes verified aggregates. Qwen3 can turn selected evidence into JSON prose, which is checked before publication. The dashboard displays the evidence, operational trace, warnings and a saved report when available.
+
+\begin{center}
+\begin{tikzpicture}[node distance=5mm and 5mm]
+\node[mpstep,text width=35mm] (u) {User scope\\company and dates};
+\node[mpcore,text width=35mm,right=of u] (g) {FastAPI / LangGraph\\inspect and decide};
+\node[mpstep,text width=35mm,right=of g] (d) {SQLite\\live or imported data};
+\node[mpstep,text width=35mm,below=of u] (v) {Dashboard\\trace and citations};
+\node[mpstep,text width=35mm,below=of g] (f) {FinBERT\\prediction and aggregate};
+\node[mpstep,text width=35mm,below=of d] (q) {Qwen3\\optional validated prose};
+\draw[mproute] (u)--(g);
+\draw[mproute] (g)--(d);
+\draw[mproute] (g)--(f);
+\draw[mproute] (f)--(q);
+\draw[mproute] (f)--(v);
+\draw[mproute] (q.south)--++(0,-4mm)-|(v.south);
+\end{tikzpicture}
+\end{center}
+
+\lesson{Follow the recorded NVIDIA example}
+Select NVIDIA, Historical, December 6, 2026 UTC and 30 days. The graph inspects the imported sample, uses existing predictions and prepares evidence. With synthesis disabled it returns 31 reused scores without contacting a financial source. The saved report belongs to a different earlier request that used the same fixed window and passed after one repair. Both records can be inspected in the application.
+
+\callout{Explain it aloud}{The application analyzes the tone of evidence collected for a company. Stock-price prediction and measurement of all investor sentiment would require different targets and data.}
+
+\unit{Understand the financial evidence}{Track one article without confusing it with one source observation.}
+\lesson{What enters the system?}
+GDELT discovers headlines and links. SEC EDGAR supplies official filing type, date and other metadata. A filing identifier adds context but offers no meaningful headline polarity by itself. The historical importer consumes dated archival headline metadata from Webz.io. A canonical record describes an article in a ticker scope. A source observation describes how one channel encountered that article. Several observations can share one article, so the global average still counts that article once.
+
+\lesson{Why screen and normalize?}
+HTML, case, whitespace and tracking parameters can make equivalent records look different. Company aliases need context when they are ambiguous, and exact URL or constrained title matching avoids counting some duplicate coverage as independent evidence. The lookback limits analysis to the requested period. Historical mode uses publication date. Live evidence can fall back to observation or collection time and exposes the missing publication date.
+
+\begin{table}[h!]\small\centering
+\caption{Fields from one saved historical document. Publisher text is omitted.}
+\begin{tabularx}{\linewidth}{@{}p{40mm}Y@{}}\toprule
+Field & Saved value and meaning\\\midrule
+Company and record & NVDA, document ID beginning \code{fe784728}.\\
+Source and publisher & Historical dataset, publisher \code{defenseworld.net}.\\
+Publication time & December 5, 2026 at 10:46 UTC. Determines historical inclusion.\\
+Stored collection time & December 11, 2026 at 11:18 UTC. Records local import timing.\\
+Dataset provenance & Webz.io Financial News plus original record ID and original URL.\\
+Eligibility & Scored headline. FinBERT predicted neutral.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\lesson{What does ten mean?}
+Ten is a configurable practical threshold for reporting coverage. Below ten the workflow can show results with an insufficient-data warning. Ten articles about the same event could still be dependent or biased. The number alone says nothing about statistical representativeness.

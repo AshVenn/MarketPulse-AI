@@ -1,0 +1,14 @@
+\chapter*{General introduction}
+\markboth{General introduction}{}
+\addcontentsline{toc}{chapter}{General introduction}
+A headline may be relevant to a company and still be unsuitable for a specific analysis. It can repeat a syndicated story, omit its original publication time, name an ambiguous entity, or report a filing identifier with no substantive sentiment. Conversely, a valid financial headline can express a clear tone while offering little evidence about the overall market. These distinctions make evidence selection a central design problem for financial information monitoring.
+
+Contextual language models can assign sentiment to a selected headline. Their output alone leaves the application with decisions about source availability, duplicate evidence, date bounds, the adequacy of the sample and whether a summary can be generated. Those decisions become especially important on a laptop, where repeated inference costs time and public information sources can throttle requests. MarketPulse AI addresses an academic use case under a zero-cost constraint by keeping inference, application services and storage local and using permitted public sources for live collection.
+
+\callout{Research question}{\problem}
+
+The project has four linked objectives. It first makes company evidence comparable by preserving provenance while screening relevance, dates and duplicates. It then uses a pretrained financial classifier to produce interpretable document-level probabilities and aggregate them over the selected evidence. Third, it coordinates collection, scoring and optional synthesis through branches whose decisions a user can inspect. Finally, it separates deployment feasibility from scientific performance through a fixed historical snapshot and measurements of classification, routing, structural validity, semantic support and reuse.
+
+The main contribution is the integration of these components into an auditable local workflow. Evidence and verified figures stay linked to a saved analysis window. A report can therefore expose both the input sample and the constraints under which it was produced. The evaluation studies this particular implementation and its observed behavior. Its scope is the sentiment of selected financial texts.
+
+Chapter~\ref{ch:foundations} explains the theoretical foundations. Chapters~\ref{ch:method}--\ref{ch:implementation} develop requirements, architecture and implementation. Chapters~\ref{ch:engineering} and~\ref{ch:ui} connect operational constraints to the application. Chapter~\ref{ch:eval} evaluates the system using saved results, while Chapter~\ref{ch:discussion} interprets the evidence and assesses the limits of autonomy.

@@ -1,0 +1,32 @@
+\chapter{Problem analysis and design methodology}\label{ch:method}
+\section{Requirements and constraints}
+The system must monitor selected companies, collect traceable evidence, assign headline sentiment and compute aggregate results. It must choose whether collection or scoring is necessary, optionally synthesize a report and keep supporting evidence navigable through a dashboard. Historical analysis must reproduce a selected period without requesting live news.
+
+A single laptop must operate the data store, API, interface and locally deployed models. The zero-cost requirement excludes paid APIs and hosted inference. Reproducibility requires original dates, evidence identifiers, saved modes and model identity. Resilience requires returning partial results when a source or synthesis service is unavailable. Maintainability requires keeping adapters, classification, persistence and orchestration separately inspectable.
+
+\section{Live evidence sources}
+GDELT's DOC API provides news discovery against a monitored corpus \cite{gdelt}. The collector retains article metadata, title, link and outlet when available. It uses company-aware queries and treats index observation time separately from original publication. Coverage varies, and the API can throttle requests. The application retains links rather than scraping article bodies.
+
+The SEC submissions API exposes recent filing records for a company identified by its central index key \cite{sec}. Forms and filing dates offer official context and link back to primary records. The adapter retrieves submission metadata such as filing type, date and accession without extracting filing bodies. Those fields supply too little meaningful polarity text for the classifier, so EDGAR rows remain context-only.
+
+\clearpage
+\section{Design alternatives}
+\begin{table}[!htbp]\small\centering
+\caption{Engineering comparisons and the choices they informed.}\label{tab:alternatives}
+\begin{tabularx}{\linewidth}{@{}p{26mm}YY@{}}\toprule
+Decision & Alternative and trade-off & Selected approach\\\midrule
+Polarity & Lexicons are interpretable but word cues can change with context. & Contextual FinBERT predictions.\\
+Encoder & Generic BERT needs a suitable downstream financial sentiment head. & Pretrained financial weights with a three-class head.\\
+Models & One generative model can handle varied prompts with extra output variability. & Separate classification and optional synthesis.\\
+Control & A fixed sequence is simple when every step is required. & State-dependent routing for reuse, partial evidence and failure.\\
+Deployment & A hosted service can offer larger models at the cost of an external dependency. & Local CPU classification and compact-model inference.\\
+Sources & Live-only monitoring reflects recent discovery but varies with access. & Live collection and a separate historical import.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The alternatives in Table~\ref{tab:alternatives} are design comparisons. Experiment A compares FinBERT against reference labels and a majority-class baseline. The remaining experiments measure the chosen implementation under specific conditions.
+
+\section{Selected components}
+FinBERT provides class probabilities without local training. LangGraph organizes control decisions and records paths. Qwen3 turns evidence into readable prose, while Ollama serves the installed quantized model over loopback \cite{ollama,ollamamodel}. FastAPI validates request and response contracts. SQLite fits the single-machine deployment and links evidence, predictions, run snapshots and reports. Next.js presents outcomes in the browser and lets a reader inspect the saved trace and citations.
+
+Keeping these boundaries makes distinct failure modes visible. A source failure affects which evidence can enter a run. A classifier failure affects which eligible documents have scores. A synthesis failure affects the availability of prose without invalidating previously stored evidence. Each boundary therefore has a separate status that can be measured and conveyed through the interface.

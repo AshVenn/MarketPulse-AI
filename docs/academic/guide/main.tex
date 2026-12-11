@@ -1,0 +1,25 @@
+\documentclass[11pt,a4paper,oneside,openany]{report}
+\input{../shared/style}
+\renewcommand{\documentkind}{Academic Understanding Guide}
+\setcounter{tocdepth}{0}
+\newcommand{\unit}[2]{%
+  \clearpage\refstepcounter{chapter}\markboth{Unit \thechapter}{}%
+  \addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#1}%
+  {\sffamily\bfseries\color{Blue} Unit \thechapter\par}
+  {\sffamily\bfseries\color{Navy}\LARGE #1\par}
+  {\color{Slate}\itshape #2\par}\smallskip}
+\newcommand{\lesson}[1]{\subsection*{#1}}
+\newcommand{\qa}[2]{\par\textbf{#1}\enspace #2}
+\begin{document}
+\academicmeta
+\coverpage
+\pagenumbering{arabic}
+\tableofcontents
+\input{chapters/01-evidence}
+\input{chapters/02-finbert}
+\input{chapters/03-workflow-and-model}
+\input{chapters/04-grounding-and-history}
+\input{chapters/05-evaluation-and-code}
+\input{chapters/06-defense}
+\input{chapters/revision}
+\end{document}

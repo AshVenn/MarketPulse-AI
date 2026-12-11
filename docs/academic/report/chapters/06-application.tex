@@ -1,0 +1,23 @@
+\chapter{Application and user interface}\label{ch:ui}
+\section{Reading the overview and evidence}
+The dashboard starts with company selection and a shared analysis mode. The overview displays aggregate tone, sentiment counts, eligible and scored counts, provenance information and a coverage warning when warranted. A market news view lists source records and original links, with timestamps and sentiment status. When a date is missing it remains explicitly unknown. The interface provides access to a result and its supporting sample, rather than treating a single score as an independent signal.
+
+\widefigure[0.93]{\capture{06_interface_utilisateur/12_market_overview.png}}{Branded overview of a saved Microsoft analysis. Five scored headlines remain below the indicative threshold.}{fig:liveoverview}
+
+The overview in Figure~\ref{fig:liveoverview} illustrates the distinction between available and scored records. A negative average describes evidence that passed eligibility and scoring. The warning describes sample coverage. Neither field changes the provenance of the underlying titles.
+
+\clearpage
+\section{Executing a historical analysis}
+The AI Agent view accepts a maximum document count, collection policy and optional synthesis request. It displays only the nodes that actually ran. Timed decisions, evidence counts and source failures let a reader distinguish cache reuse from fresh inference or collection. The Intelligence Reports view provides saved report status, verified statistics, limitations and citations mapped back to evidence. The Architecture tour presents the common data flow and the real role of each component.
+
+The historical demonstration applies a December 6, 2026 UTC reference and a 30-day lookback to NVIDIA. The document cap is 50, collection is cached-only and generation stays off during the repeated demonstration. Figure~\ref{fig:historicaloverview} shows the frozen evidence summary. The same date, lookback and company govern evidence inspection and workflow execution. The procedure is listed in Appendix~\ref{app:reproduction}.
+
+\widefigure[0.96]{\capture{08_historical_analysis/historical_market_analysis.png}}{Historical NVIDIA analysis for November 7 through December 6, 2026 UTC. The listed aggregate and coverage refer to 31 selected headlines.}{fig:historicaloverview}
+
+\clearpage
+\section{Inspecting the trace and report}
+Figure~\ref{fig:historicaltrace} shows reuse of all 31 predictions with zero new scores. The trace begins by inspecting availability, then aggregates the saved predictions, assesses evidence quality and prepares the final evidence. This trace belongs to a cached run with synthesis off. In Intelligence Reports, the earlier validated report can be opened independently and its citations inspected.
+
+\widefigure[0.96]{\capture{08_historical_analysis/historical_agent_execution.png}}{Recorded historical NVIDIA execution. The workflow reused 31 predictions without external financial collection.}{fig:historicaltrace}
+
+The cached result and saved report illustrate two levels of reuse. Prediction reuse avoids reclassifying each unchanged headline. Opening the saved report retrieves a validated prose snapshot with its own evidence and scope, avoiding dependence on another generation during the demonstration.

@@ -1,0 +1,29 @@
+\chapter{Discussion, limitations and autonomy}\label{ch:discussion}
+\section{What the project contributes}
+MarketPulse AI connects company-aware filtering, a financial-domain classifier, deterministic workflow control and optional evidence-grounded generation. The application retains what was analyzed, why a route took place and which inputs a report cites. The historical mode makes evidence selection reproducible even when live services would return less data or different coverage. The project contribution is an engineering integration with measured behavior, grounded in existing NLP and orchestration techniques.
+
+\section{Limits on interpretation}
+The 200-headline classification result describes a stratified external dataset with one annotated entity per headline. Changes in publisher style, topic, time period and entity framing could change error patterns. A zero exact-overlap result only covers the comparison performed. Further, the live discovery service and the Webz.io sample do not define random samples of the market. An apparent concentration of negative articles can reflect source mix or repeated events even after duplicate removal. Unknown original dates restrict temporal interpretation.
+
+Ten items define a practical presentation threshold. Statistical reliability depends on the research design, coverage, dependence among stories and what population the estimate is meant to represent. The historical run reached that threshold for NVIDIA only. A past evidence window also does not create a backtest. No trading decisions, returns or forecasting metrics were evaluated, and model training may have used later material.
+
+Generation retained a gap between valid structure and supported claims. Numeric restrictions improved control over display ownership at the cost of rejecting many drafts. A genuine citation for a headline is too weak to support claims about wider markets unless the headline contains the appropriate comparison. A stronger evaluation would use independent reviewers and more unique claims across companies and periods, with a protocol for exact quantitative checks. The measured cache benefits also depend on one machine, one successful Qwen3 generation comparison and a small number of requests.
+
+\section{Is MarketPulse AI autonomous?}
+Autonomy in this project is best evaluated as a set of capabilities. Table~\ref{tab:autonomy} pairs the demonstrated capabilities with their boundaries. The graph responds to the observed environment by applying explicit rules about collection, scoring and termination. It can make different choices for the same company under different evidence states. These are meaningful operational decisions that need no manual selection of each step after the request.
+
+\begin{table}[htbp]\centering\small
+\caption{Observed operational capabilities and the boundaries of the current design.}\label{tab:autonomy}
+\begin{tabularx}{\linewidth}{@{}YY@{}}\toprule
+Capability & Boundary\\\midrule
+Observe evidence availability, current scores and source failures. & The user or API caller specifies the objective, company and requested scope.\\
+Select a branch and execute a permitted action. & The developer specifies the action set, routing rules and retry budgets.\\
+Reuse prior work and terminate explicitly. & It does not learn or revise the policy during execution.\\
+Generate a report from an evidence snapshot. & The model generates text without planning arbitrary actions or using tools.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{MarketPulse AI exhibits bounded operational autonomy through deterministic, state-dependent orchestration.} It is an agentic workflow with developer-defined goals for each request and actions confined to the implemented graph. It does not independently formulate objectives, build novel execution plans, learn a policy or coordinate a multi-agent system. This classification follows the observed capabilities rather than assuming a universal binary definition of autonomy.
+
+\section{Future work}
+The largest empirical opportunities are improving the coverage of appropriately licensed dated evidence and measuring claim support on more varied inputs. A broader study could stratify over publisher types and businesses, track shared events to reduce duplicate evidence across outlets and use independent annotation with an adjudication protocol. More natural generation could separate cited qualitative interpretations from generated fields that reference backend-supplied figures without reproducing numbers in prose. A policy comparison could measure whether additional allowed actions improve coverage, cost and transparency under the same workload before increasing autonomy.

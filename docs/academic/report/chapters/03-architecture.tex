@@ -1,0 +1,71 @@
+\chapter{System architecture}\label{ch:architecture}
+\section{Evidence, inference and application layers}
+Figure~\ref{fig:architecture} distinguishes evidence ingestion, persistent state and application requests. GDELT and SEC EDGAR have independent adapters. The historical path enters through a validated CSV import. Both paths normalize evidence and store it in SQLite with distinct provenance. No collector communicates directly with either model.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=5mm and 5mm]
+\node[mpstep,text width=35mm] (live) {Live sources\\GDELT / SEC EDGAR};
+\node[mpstep,text width=35mm,right=of live] (import) {Historical path\\Webz.io snapshot};
+\node[mpstep,text width=37mm,right=of import] (filter) {Normalize, screen\\and deduplicate};
+\node[mpcore,text width=37mm,below=of filter] (db) {SQLite\\evidence and cache};
+\node[mpcore,text width=35mm,below=of import] (graph) {LangGraph\\execution control};
+\node[mpstep,text width=35mm,below=of live] (fin) {FinBERT\\score and aggregate};
+\node[mpstep,text width=35mm,below=of fin] (ui) {Next.js dashboard};
+\node[mpstep,text width=35mm,below=of graph] (api) {FastAPI};
+\node[mpstep,text width=37mm,below=of db] (llm) {Qwen3 via Ollama\\validate and store};
+\draw[mproute] (live.north) -- ++(0,4mm) -| (filter.north);
+\draw[mproute] (import) -- (filter);
+\draw[mproute] (filter) -- (db);
+\draw[mproute] (db) -- (graph);
+\draw[mproute] (graph) -- (fin);
+\draw[mproute] (graph.south east) -- (llm.north west);
+\draw[mproute] (llm) -- (db);
+\draw[mproute] (ui) -- (api);
+\draw[mproute] (api) -- (graph);
+\end{tikzpicture}
+\caption{Final architecture. The browser invokes the API. LangGraph coordinates decisions over stored evidence and invokes local inference when needed.}\label{fig:architecture}
+\end{figure}
+
+The API accepts a company and evidence scope, constructs the workflow request and returns the saved result. LangGraph controls execution. FinBERT supplies document predictions, and the sentiment service aggregates them without another model call. Optional Qwen3 synthesis sees a prepared evidence subset and runs through separate validation nodes. The interface receives evidence, model outcomes and trace data through FastAPI. SQLite provides the common persistence boundary.
+
+\section{Persistent entities}
+\begin{table}[htbp]\centering\small
+\caption{The main SQLite entities and their analytical roles.}\label{tab:entities}
+\begin{tabularx}{\linewidth}{@{}p{43mm}Y@{}}\toprule
+Entity & Responsibility\\\midrule
+\code{articles} & Canonical company-level records with text eligibility and dates.\\
+\code{article_observations} & Retained source observations linked to one article.\\
+\code{historical_provenance} & Dataset identity, source record identity and preserved original publication information for imported evidence.\\
+\code{sentiment_predictions} & Model outputs linked to article, revision and scored input identity.\\
+\code{agent_runs} & Saved request scope, aggregate, limited evidence, warnings and timed transitions.\\
+\code{reports} & Report, validation and usage metadata linked to the saved run.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The article and observation split allows multiple provenance records without counting an article repeatedly in the global mean. Historical records have an isolated identity namespace, so a shared URL cannot silently merge live and imported evidence. A saved run is a snapshot, while the article and prediction tables can support subsequent runs with a different period. SQLite foreign-key enforcement and integrity checks complement the application-level evidence identifiers.
+
+\section{Analysis scope and collection policy}
+Live and historical are evidence scopes. Live analysis uses a moving window and excludes imports. Historical analysis requires a past reference date and filters imported records by original publication date in a fixed UTC window. Cached-only and automatic are collection policies. Live mode defaults to cached-only but can allow bounded collection. Historical mode forces cached-only independently of the requested live policy. Cached-only can still execute local FinBERT or optional local generation.
+
+\section{Control flow}
+Figure~\ref{fig:routing} shows the major paths. After inspection the graph can aggregate current predictions, score missing eligible items, or collect if the policy permits. Evidence assessment may authorize one GDELT follow-up. The report can be skipped, generated from a newly saved run or requested from an existing run. The compiled workflow contains 14 nodes including start and end, and 21 transitions. Appendix~\ref{app:graph} shows the exact export.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=4.5mm and 4.5mm]
+\node[mpcore,text width=28mm] (inspect) {Inspect evidence};
+\node[mpstep,text width=28mm,right=of inspect] (score) {Reuse or score};
+\node[mpstep,text width=28mm,right=of score] (assess) {Aggregate and assess};
+\node[mpcore,text width=28mm,right=of assess] (prepare) {Prepare evidence};
+\node[mpstep,text width=28mm,above=of inspect] (collect) {Collection if allowed};
+\node[mpstep,text width=28mm,above=of assess] (follow) {Eligible GDELT follow-up};
+\node[mpstep,text width=28mm,below=of prepare] (report) {Synthesize or finish};
+\draw[mproute] (inspect)--(score);
+\draw[mproute] (score)--(assess);
+\draw[mproute] (assess)--(prepare);
+\draw[mproute,dashed] (inspect)--(collect);
+\draw[mproute,dashed] (assess)--(follow);
+\draw[mproute,dashed] (follow)--(collect);
+\draw[mproute] (prepare)--(report);
+\end{tikzpicture}
+\caption{Simplified control flow. Collection returns to inspection. Dashed branches depend on collection policy, source outcome and evidence counts.}\label{fig:routing}
+\end{figure}

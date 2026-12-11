@@ -201,3 +201,9 @@ MSFT added 11 distinct GDELT headlines and two EDGAR links. Five of those headli
 - Cross-checked the archived measurements, source code, primary papers and official documentation. The older synthesis metrics retain their pre-annotation status field. The documents use the completed annotation metrics for the 15-entry factual-grounding review, and leave both original evidence files intact.
 - Rendered all 51 pages and checked covers, page sizes, equations, diagrams, tables, figure captions, bookmarks and cross-references. The final cached Tectonic build used the existing experimental figures and screenshots. No application or experimental data changes were needed.
 - **Phase 8.2 academic deliverables complete.** The report and guide are available for submission review and defense study.
+
+## 2026-12-11 · Phase 8.1 presentation storytelling revision
+
+- Archived the technical deck and generator without changing their content. Created V2 around a simpler research question and short presenter notes. Its 24 main topics use 30 physical slides, including six extra reveal slides. Eight appendix slides retain technical detail. The main notes total 30 minutes with four minutes for the interface and historical NVIDIA demonstration. [Presentation files and build commands](presentation/README.md)
+- Used fixed architecture positions and presenter-controlled reveals for routing, repair, the historical window and the final walkthrough. Verified 14 native fade transitions in the PowerPoint package and their import in LibreOffice. PowerPoint slideshow playback was not verified.
+- Rendered and reviewed all 38 slides in LibreOffice. Checked the package, layout, notes, logos and figures, and compared the displayed results with the saved evidence. The academic report, application and experimental evidence were preserved.

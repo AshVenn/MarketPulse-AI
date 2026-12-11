@@ -1,8 +1,12 @@
 # MarketPulse AI academic presentation
 
-[Editable PowerPoint](MarketPulse_AI_Presentation.pptx) · [JavaScript generator](generate_presentation.js) · [Speaking outline](presentation_outline.md)
+[V2 storytelling PowerPoint](MarketPulse_AI_Presentation_V2_Storytelling.pptx) · [V2 generator](generate_storytelling_presentation.js) · [V2 speaking outline](presentation_storytelling_outline.md)
 
-The defense uses 22 main slides in 30 minutes, including four minutes for the interface and demonstration. Seven appendix slides support questions outside that timing.
+V2 uses 24 main topics across 30 physical main slides. Four topics use successive slides with fixed object positions so that a press of **Next** reveals the next part. The 30-minute plan includes four minutes for the interface and demonstration. Eight appendix slides support questions outside that timing.
+
+[V1 technical PowerPoint](MarketPulse_AI_Presentation_V1_Technical.pptx) · [Archived V1 generator](generate_technical_presentation.js) · [V1 speaking outline](presentation_outline.md)
+
+The V1 deck and its generator were archived byte for byte. The archived generator still uses its original output filename if run independently.
 
 ## Regenerate the presentation
 
@@ -10,12 +14,12 @@ Run from the project root in PowerShell. Use Node.js 20 or later with npm. Gener
 
 ```powershell
 npm.cmd install --prefix data/phase8-1-presentation --save-exact --no-audit --no-fund pptxgenjs@4.0.1
-node docs/presentation/generate_presentation.js
+node docs/presentation/generate_storytelling_presentation.js
 ```
 
-The generator writes the PowerPoint and the outline here. Edit the source to regenerate both, or open the PowerPoint and directly edit its native text, tables and diagrams. In PowerPoint, select **View → Notes** to inspect notes and use **Presenter View** during delivery. Existing PNG charts and screenshots remain embedded images.
+The V2 generator writes the storytelling PowerPoint and outline here. Edit the source to regenerate both, or open the PowerPoint to edit native text, tables and diagrams. In PowerPoint, select **View → Notes** to inspect notes and use **Presenter View** during delivery. Timings on the physical builds sum to the topic time shown in the outline. Each build advances on a click. Selected slides use standard short PowerPoint fade transitions, added to the slide XML after generation. The diagram reveals use successive slides, with no object animation or Morph dependency. Existing PNG charts and screenshots remain embedded images.
 
-The logo comes from `frontend/public/brand/`. The screenshot and the compiled graph paths are documented in the [academic figure index](../rapport/INDEX_CAPTURES.md). The generator reads four exported Phase 7 PNGs from `data/phase7-evaluation/figures/`. On a fresh clone, copy these existing, aggregate-only figures from the evaluation workspace. If you have the corresponding saved metrics and completed annotation results, recreate the figures without inference using the [Phase 7 figure commands](../../evaluation/README.md). The existing PPTX includes all its assets and opens without the dataset, model files or Node.js.
+The project logo comes from `frontend/public/brand/`. V2 uses the supplied FSBM logo from `docs/academic/assets/`. The screenshot and compiled graph paths are documented in the [academic figure index](../rapport/INDEX_CAPTURES.md). The generator reads four exported Phase 7 PNGs from `data/phase7-evaluation/figures/`. On a fresh clone, copy these existing, aggregate-only figures from the evaluation workspace. If you have the corresponding saved metrics and completed annotation results, recreate the figures without inference using the [Phase 7 figure commands](../../evaluation/README.md). Both PPTX files include their assets and open without the dataset, model files or Node.js.
 
 ## Verified model settings
 

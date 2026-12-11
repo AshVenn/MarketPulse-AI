@@ -1,9 +1,10 @@
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
 
-from .agents.schemas import AgentRun, TraceStep
+from .agents.schemas import AgentRun, AnalysisMode, TraceStep
 
 Language = Literal["fr", "en"]
 
@@ -16,9 +17,13 @@ class ReportItem(BaseModel):
     created_at: AwareDatetime
     generation_status: Literal["generated", "skipped", "failed", "unavailable"]
     validation_status: Literal["passed", "failed", "not_run"]
+    analysis_mode: AnalysisMode = "live"
+    as_of_date: date | None = None
+    lookback_days: int | None = None
 
 
 class Report(ReportItem):
+    datasets: list[str] = Field(default_factory=list)
     model_name: str
     model_digest: str | None = None
     model_details: dict | None = None

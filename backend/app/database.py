@@ -6,7 +6,7 @@ from sqlalchemy import URL, create_engine, event
 from sqlalchemy.pool import NullPool
 
 from .agents.repository import agent_runs
-from .news_repository import articles, metadata, observations
+from .news_repository import articles, historical_metadata, metadata, observations
 from .report_repository import reports
 from .sentiment_repository import attempts
 
@@ -31,6 +31,6 @@ def initialize_database(path):
             raise RuntimeError(f"Could not enable WAL for the SQLite database at {path}")
     with engine.begin() as connection:
         connection.exec_driver_sql("BEGIN IMMEDIATE")
-        metadata.create_all(connection, tables=[articles, observations, attempts, agent_runs, reports])
+        metadata.create_all(connection, tables=[articles, observations, attempts, agent_runs, reports, historical_metadata])
     logger.info("Initialized SQLite database at %s", path)
     return engine

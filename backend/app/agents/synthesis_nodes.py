@@ -129,6 +129,8 @@ async def finalize_report(state, runtime: Runtime[WorkflowContext]):
         limitations.append(message)
     report = Report(
         report_id=uuid4(), run_id=run.run_id, ticker=run.ticker, company=run.evidence.company,
+        analysis_mode=run.request.analysis_mode, as_of_date=run.request.as_of_date,
+        lookback_days=run.request.lookback_days, datasets=run.evidence.sentiment.datasets,
         language=context.language, created_at=datetime.now(UTC),
         model_name=identity.get("name", context.ollama.settings.ollama_model),
         model_digest=identity.get("digest"), model_details=job["identity"], input_hash=job["input_hash"],

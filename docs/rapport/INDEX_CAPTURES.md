@@ -68,6 +68,8 @@ $s = (Invoke-RestMethod -Method Post "$base/api/analyze/MSFT").summary
 
 Use [capture 08b](captures/04_orchestration_agentique/08b_graphe_langgraph_current.png) in the final report's architecture section. The graph shows how the agent collects or reuses data, scores and prepares evidence, and optionally persists that evidence before local Qwen3 synthesis. Report generation can also start from a saved run. Python checks the draft's structure and citation IDs, allows one repair if validation fails, and finalizes the report status.
 
+Phase 7.3 uses the same compiled graph. Historical mode sets a fixed publication window and forces cached-only routing, so it takes the stored-evidence path from inspection. Capture 15 shows how live sources and historical imports feed that pipeline.
+
 To reproduce the diagram, export the compiled workflow and open the Markdown preview with `Ctrl+Shift+V` in VS Code. The report figure uses the bundled Mermaid renderer on a white background. [Compiled Mermaid source](../agent-workflow.md)
 
 ```powershell
@@ -116,14 +118,14 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 Use `data/phase6-verification/dashboard.sqlite3`, FastAPI on `127.0.0.1:8000`, and Next.js on `localhost:3000`. Follow the [startup commands](../../README.md#run-the-english-dashboard). Use the stored Microsoft run `2386bfba-dab9-4b14-8fda-e876f1aa71ad` and English report `67b34978-f110-4122-8e2f-c223506c9306`. For a fresh Phase 6 backup, generate the English report through the saved run and substitute the newly returned report ID. Use the validated report and keep the saved evidence period visible.
 
-The four images show the current navy and blue branding in **Light** at 100% zoom. They are saved in `docs/rapport/captures/06_interface_utilisateur/`. Use the viewports below to reproduce them. The original green Phase 6.1 screenshots are preserved in [the Phase 6.1 archive](captures/06_interface_utilisateur/archive-phase-6-1/). The Phase 1–5 captures still illustrate their original project stages and experiments.
+The four images show the Phase 7.3 dashboard in **Light** at 100% zoom. Keep **Live** selected when viewing the saved Microsoft evidence. The captures are in `docs/rapport/captures/06_interface_utilisateur/`. The original green Phase 6.1 screenshots are preserved in [the Phase 6.1 archive](captures/06_interface_utilisateur/archive-phase-6-1/). The Phase 1–5 captures still illustrate their original project stages and experiments.
 
 | File and exact browser URL | Required view | English academic caption |
 | --- | --- | --- |
 | `12_market_overview.png` · [Microsoft overview](http://localhost:3000/?ticker=MSFT) | 1440 × 1000. At the top, include the saved period, insufficient-evidence warning, score, document counts, donut and evidence quality. | MarketPulse AI overview displaying financial sentiment indicators, sentiment distribution and evidence quality. |
-| `13_agent_execution.png` · [Historical Microsoft run](http://localhost:3000/agent?ticker=MSFT&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1070. Keep the selected saved run. Include the evidence period, status, coverage, warnings and four recorded decision nodes. | Interactive agent execution interface displaying recorded LangGraph nodes, conditional routing decisions and evidence limitations. |
+| `13_agent_execution.png` · [Saved Microsoft run](http://localhost:3000/agent?ticker=MSFT&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1170. Keep the selected saved run. Include the evidence period, status, coverage, warnings and four recorded decision nodes. | Interactive agent execution interface displaying recorded LangGraph nodes, conditional routing decisions and evidence limitations. |
 | `14_financial_report.png` · [English Microsoft report](http://localhost:3000/reports?ticker=MSFT&report=67b34978-f110-4122-8e2f-c223506c9306&run=2386bfba-dab9-4b14-8fda-e876f1aa71ad) | 1440 × 1530. Scroll to the report header and open Generation and validation details. Include verified indicators, English findings, sources and limitations. Keep report history and generation controls outside the crop. | Qwen3-generated financial intelligence report displaying verified sentiment indicators, evidence citations and analytical limitations. |
-| `15_architecture_storytelling.png` · [LangGraph chapter](http://localhost:3000/architecture#langgraph) | 1440 × 700. Wait for the LangGraph node to highlight, keep Cached only selected, and capture the sticky diagram, chapter progress, technical explanation and recorded Microsoft route. | Interactive architecture storytelling interface illustrating the flow of financial evidence through the MarketPulse AI processing pipeline. |
+| `15_architecture_storytelling.png` · [Financial data sources chapter](http://localhost:3000/architecture#sources) | 1440 × 700. Wait for Sources to highlight and capture the system map and both ingestion paths. | Architecture tour showing live GDELT and SEC EDGAR evidence and imported historical headlines entering the same normalization and SQLite pipeline. |
 
 ## Phase 7 · Scientific figures
 
@@ -139,3 +141,12 @@ From the repository root, regenerate the three original figures from saved exper
 ## Phase 7.1 · Source feasibility evidence
 
 The access review ended before live X collection. The evidence for this phase is the written access decision, upstream fixture checks and cached-source baseline. [Phase 7.1 feasibility record](PHASE_7_1_SOURCE_FEASIBILITY.md)
+
+## Phase 7.3 · Historical analysis
+
+Use a 1440 × 1050 desktop viewport in Light mode. Set `?ticker=NVDA`, choose **Historical**, enter December 6, 2026 and set the lookback to 30 days. Capture the overview after data loads. On AI Agent, set the maximum to 50 and run with synthesis off to reproduce the recorded cache reuse. [Setup and actual results](PHASE_7_3_HISTORICAL_ANALYSIS.md)
+
+| File | Academic caption |
+| --- | --- |
+| [historical_market_analysis.png](captures/08_historical_analysis/historical_market_analysis.png) | Historical NVIDIA overview for November 7–December 6, 2026 UTC, showing 31 eligible and scored Webz.io headlines. |
+| [historical_agent_execution.png](captures/08_historical_analysis/historical_agent_execution.png) | Historical LangGraph execution reusing 31 NVIDIA predictions with zero new scores and no external financial collection. |

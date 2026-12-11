@@ -195,6 +195,10 @@ Phase 7 is complete. It covers the pinned SEntFiN sample, five LangGraph scenari
 
 Twitter/X publisher posts were evaluated as a possible source of dated financial evidence. X's permission requirement prevented a live Selenium trial, and the source is unavailable in MarketPulse AI. The current workflow continues with GDELT and SEC EDGAR. [Feasibility results and offline verification commands](docs/rapport/PHASE_7_1_SOURCE_FEASIBILITY.md)
 
+## Phase 7.3 offline historical analysis
+
+Prepare the pinned Webz.io headline snapshot, import it into an isolated SQLite copy and analyze a past UTC date with the local models. Historical mode uses only imported evidence. In the verified 30-day window through December 6, 2026, NVIDIA had 31 scored headlines and a validated report after one repair. [Setup, measured results and defense walkthrough](docs/rapport/PHASE_7_3_HISTORICAL_ANALYSIS.md)
+
 ## Final academic report and presentation
 
 The provisional report title is *MarketPulse AI: A Multi-Source Agentic System for Financial Sentiment Analysis and Evidence-Grounded Intelligence Generation*. The final report and presentation, including figures, headings, methods and defense preparation, use English. Saved French reports and screenshots remain historical evidence in their original language.

@@ -35,6 +35,8 @@ Start with the evidence and follow it through storage, generation, and presentat
 
 ## Verification and testing
 
+For historical analysis, read `scripts/prepare_historical_news.py` and `scripts/import_historical_news.py` first. Then follow `AnalysisWindow` in `agents/schemas.py`, `scoped_records` in the workflow and `historical_provenance` in the news repository. The backend fixture tests live in `backend/tests/test_historical_analysis.py`.
+
 For the Phase 7.1 access decision and offline verifier, see the [Twitter/X source feasibility record](rapport/PHASE_7_1_SOURCE_FEASIBILITY.md). The production collector reading order remains GDELT and SEC EDGAR.
 
 - `backend/tests/test_agent.py` and `backend/tests/test_reports.py` exercise workflow routing and report validation with controlled HTTP and model replies.

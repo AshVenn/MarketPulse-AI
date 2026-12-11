@@ -1,6 +1,8 @@
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 export interface Company { ticker: string; name: string }
+export interface HistoricalProvenance { dataset_name: string; dataset_url: string; external_id: string; publication_date: string }
+interface AnalysisIdentity { analysis_mode: 'live' | 'historical'; as_of_date: string | null; lookback_days: number | null }
 export type Label = 'positive' | 'negative' | 'neutral'
 export interface Counts { positive: number; negative: number; neutral: number }
 export interface Prediction { predicted_label: Label; sentiment_score: number; confidence: number;
@@ -10,17 +12,18 @@ export interface NewsRecord {
   error: string | null
   prediction: Prediction | null
   document: { id: string; title: string; publisher: string | null; source: string; published_at: string | null;
-    collected_at: string; source_seen_at: string | null; sentiment_eligible: boolean; url: string;
+    collected_at: string; source_seen_at: string | null; sentiment_eligible: boolean; url: string; historical: HistoricalProvenance | null;
     provenance: {source:string; url:string; publisher:string | null; published_at:string | null}[] }
 }
 export interface Sentiment {
+  datasets: string[];
   label_counts: Counts; total_documents: number; eligible_documents: number; scored_documents: number
   context_only_documents: number; mean_sentiment: number | null; mean_confidence: number | null; coverage: number | null
 }
 export interface SourceResult { source: string; status: string; error: string | null; http_status: number | null; retry_after_seconds: number | null }
 export interface TraceStep { node: string; decision: string; reason: string; status: string; duration_ms: number;
   warnings: string[]; started_at: string; finished_at: string; input_counts: Record<string,number>; output_counts: Record<string,number> }
-export interface RunItem { run_id: string; ticker: string; status: string; started_at: string; finished_at: string }
+export interface RunItem extends AnalysisIdentity { run_id: string; ticker: string; status: string; started_at: string; finished_at: string }
 export interface Run extends RunItem {
   request: { lookback_days: number; max_documents: number; collection_mode: string }
   evidence: { company: string; period_start: string; period_end: string; sentiment: Sentiment;
@@ -32,12 +35,13 @@ export interface Run extends RunItem {
   collection_rounds: { number: number; strategy: string; accepted_documents: number; sources: SourceResult[] }[]
   source_failures: SourceResult[]; warnings: string[]; trace: TraceStep[]; report?: Report
 }
-export interface ReportItem { report_id: string; run_id: string; ticker: string; language: 'en' | 'fr'; created_at: string;
+export interface ReportItem extends AnalysisIdentity { report_id: string; run_id: string; ticker: string; language: 'en' | 'fr'; created_at: string;
   generation_status: string; validation_status: string }
 export interface Claim { text: string; citations: string[] }
 export interface Citation { document_id: string; title: string; kind: string; publisher: string | null; source: string;
-  url: string; published_at: string | null }
+  url: string; published_at: string | null; historical: HistoricalProvenance | null }
 export interface Report extends ReportItem {
+  datasets: string[];
   company: string; period_start: string; period_end: string; model_name: string; model_digest: string | null;
   evidence_status: string; duration_ms: number; trace: TraceStep[];
   verified_statistics: Counts & { available_documents: number; eligible_documents: number; scored_documents: number;

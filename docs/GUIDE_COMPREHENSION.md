@@ -90,6 +90,8 @@ Unit tests exercise metrics, filtering, and validation. Integration tests run Fa
 
 ## 11. Modify or debug the project
 
+Historical mode imports a fixed dataset subset and uses a past reference date. Imported evidence remains distinct from live sources. A missing prediction is scored locally, and a valid stored prediction is reused. An insufficient historical sample terminates with its evidence warning and does not expand the selected period. [Phase 7.3 demonstration](rapport/PHASE_7_3_HISTORICAL_ANALYSIS.md)
+
 - Add companies in `backend/app/companies.py` or through `MARKETPULSE_COMPANIES`. Adjust collection variables in `.env.example` and review the alias and relevance tests.
 - Change eligibility in `services/preprocessing.py` and `sentiment_repository.py`. Check `MARKETPULSE_FINBERT_BATCH_SIZE`, `MARKETPULSE_FINBERT_MAX_TOKENS`, and the pinned model revision before comparing scores.
 - Change local generation settings in `.env.example` and edit `SYSTEM_PROMPT` or `REPORT_FORMAT` in `services/synthesis.py`. Exercise prompt changes with the focused report tests and one real report on a database copy.

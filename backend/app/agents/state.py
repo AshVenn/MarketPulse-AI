@@ -53,7 +53,7 @@ class AgentState(TypedDict, total=False):
     trace: list[TraceStep]
     status: RunStatus
     synthesize: bool
-    historical: bool
+    saved_run_synthesis: bool
     report_run: object
     report_job: dict
     report: object

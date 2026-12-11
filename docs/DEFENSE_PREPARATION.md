@@ -70,3 +70,22 @@
 8. **Do ten posts guarantee reliable analysis?** Ten is an indicative volume threshold. Distinct events, independent coverage, valid dates and useful citations still matter.
 
 [Phase 7.1 feasibility evidence](rapport/PHASE_7_1_SOURCE_FEASIBILITY.md)
+
+## Phase 7.3 historical analysis
+
+1. **Why add historical analysis?** It gives a reproducible evidence set when current feeds are sparse. The Webz.io snapshot supplied 31 eligible NVIDIA headlines in a fixed window.
+2. **Why did you stop testing Twitter/X and RSS?** X requires permission for scraping, and the permitted RSS checks did not reach the ten-item threshold. NVIDIA RSS added two eligible releases.
+3. **How do live and historical modes differ?** Live analysis uses a present-time window and live-source records. Historical analysis uses imported records within a selected past window.
+4. **What does collection mode control?** It decides whether the workflow may request financial sources. Historical analysis forces cached-only.
+5. **What is the reference date?** It is the final UTC calendar day included in the historical analysis. It is separate from import and execution times.
+6. **How does lookback work?** A 30-day lookback through December 6 includes November 7 through December 6, 2026 inclusive.
+7. **How do you prevent later evidence from entering?** The repository filters imported publication dates before predictions or aggregates are selected. The same saved window controls the Qwen3 evidence and citation allowlist.
+8. **How do you avoid duplicate imports?** The preparation step checks normalized titles, canonical URLs and dataset IDs within each ticker. SQLite uses historical identities separately from live records. The second import added zero rows.
+9. **How does LangGraph adapt?** It inspects the selected evidence, scores missing predictions or reuses them, and assesses the sample. An empty historical window terminates without collection or an unsupported report.
+10. **Why is the analysis reproducible?** Four pinned archives have checksums, the selection rules are deterministic, and the saved run records its scope. New Qwen3 prose may still vary.
+11. **Can it work without financial news APIs?** Yes. After the dataset and models are present, historical execution uses SQLite and local inference. The demonstration recorded zero external news requests.
+12. **Is this a financial backtest?** It analyzes fixed historical evidence. Pretraining may include later information, and Phase 7.3 did not evaluate forecasts or returns.
+13. **Did import improve FinBERT accuracy?** The import increased available evidence. The 76.5% accuracy remains the earlier SEntFiN result.
+14. **What limitations remain?** Publisher selection and syndication can correlate coverage. Dates and links come from the dataset, and missing links reduce verification. The accepted historical report passed automated checks after a repair. Semantic support remains a separate judgment.
+
+[Historical dataset and measured demonstration](rapport/PHASE_7_3_HISTORICAL_ANALYSIS.md)

@@ -11,6 +11,7 @@ import {AnimatedNumber, Reveal} from '@/components/motion'
 import {PageSkeleton} from '@/components/loading'
 import {Button} from '@/components/ui/button'
 import {Progress} from '@/components/ui/progress'
+import {useAnalysisScope} from '@/components/analysis-scope'
 
 function Distribution({sentiment}: {sentiment:Sentiment}) {
   const values = [
@@ -40,23 +41,27 @@ function ActivityItem({item, current}: {item:RunItem; current?:Run}) {
 
 export default function Overview() {
   const company = useCompany()
+  const scope = useAnalysisScope()
   const ticker = company.ticker
-  const history = useApi<RunPage>(ticker ? endpoint('/api/agent/runs', {ticker,limit:5}) : null)
-  const reports = useApi<ReportPage>(ticker ? endpoint('/api/reports', {ticker, language:'en', validated:true, limit:1}) : null)
+  const history = useApi<RunPage>(ticker && scope.ready ? endpoint('/api/agent/runs', {ticker,limit:5,...scope.query}) : null)
+  const reports = useApi<ReportPage>(ticker && scope.ready ? endpoint('/api/reports', {ticker, language:'en', validated:true, limit:1,...scope.query}) : null)
   const reportId = reports.data?.reports[0]?.report_id
   const report = useApi<Report>(reportId ? `/api/reports/${reportId}` : null)
   const analysisId = reports.data?.reports[0]?.run_id || history.data?.runs[0]?.run_id
   const analysis = useApi<Run>(analysisId ? `/api/agent/runs/${analysisId}` : null)
-  const stored = useApi<Sentiment>(ticker && history.data && !analysisId ? `/api/sentiment/${ticker}` : null)
+  const stored = useApi<Sentiment>(ticker && scope.ready && history.data && !analysisId
+    ? endpoint(`/api/sentiment/${ticker}`,scope.query) : null)
   const run = analysis.data
   const q = run?.evidence_quality
   const s = run?.evidence.sentiment || stored.data
+  const known = q ? q.scored_documents - q.scored_without_publication_date : 0
   const r = report.data
   const error = company.companyError || analysis.error || stored.error || history.error || reports.error || report.error
   const loading = company.companyLoading || history.loading || reports.loading || analysis.loading || stored.loading
   const name=company.companies.find(item=>item.ticker===ticker)?.name
   return <>
     <header className="overview-hero"><div><span className="eyebrow">Market overview</span><h1>{name||'Market overview'}{ticker&&<small>{ticker}</small>}</h1>
+      {scope.historical && <p className="muted"><strong>Historical analysis</strong>{scope.ready && ` · ${scope.days} UTC days through ${scope.reference}`}{s?.datasets.length ? ` · ${s.datasets.join(', ')}` : ''}</p>}
       {run?<div className="row"><CalendarDays size={15}/><span>Saved analysis · {period(run.evidence.period_start,run.evidence.period_end)}</span><Status value={run.status}/></div>:<p className="muted">Stored financial evidence and sentiment.</p>}</div>
       <div className="overview-controls"><CompanySelect state={company}/>{ticker&&<Button variant="outline" asChild><Link href={`/agent?ticker=${ticker}`}><GitBranch size={15}/> Run analysis</Link></Button>}</div></header>
     {error && <Notice error retry={company.companyError?company.refreshCompanies:()=>window.location.reload()}>{error}</Notice>}
@@ -77,7 +82,7 @@ export default function Overview() {
           {q&&<div className="quality-progress">
             <div className="row-between"><span>Analyzed sample / minimum</span><strong>{s.scored_documents} / {q.minimum_sample}</strong></div><Progress aria-label="Sample relative to indicative minimum" value={Math.min(100,s.scored_documents/q.minimum_sample*100)}/>
             <div className="row-between"><span>Eligible coverage</span><strong>{percent(s.coverage)}</strong></div>{s.coverage!==null&&<Progress aria-label="Eligible coverage" value={s.coverage*100}/>}
-            <div className="row-between"><span>Known publication dates</span><strong>{q.scored_publication_dates} of {q.scored_documents}</strong></div>{q.scored_documents>0&&<Progress aria-label="Publication-date coverage" value={100*q.scored_publication_dates/q.scored_documents}/>}
+            <div className="row-between"><span>Known publication dates</span><strong>{known} of {q.scored_documents}</strong></div>{q.scored_documents>0&&<Progress aria-label="Publication-date coverage" value={100*known/q.scored_documents}/>}
           </div>}
           <dl className="data-list">
             <div><dt>Publishers of analyzed headlines</dt><dd>{q?.scored_publishers ?? '—'}</dd></div>

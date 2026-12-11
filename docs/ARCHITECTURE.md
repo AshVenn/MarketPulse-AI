@@ -83,6 +83,12 @@ Plan for CPU-only inference on the Windows development machine, with GPU acceler
 
 Use local logs and no LangSmith credentials. Set `LANGSMITH_TRACING=false` for workflow runs, `HF_HUB_DISABLE_TELEMETRY=1` for model setup and inference, and `NEXT_TELEMETRY_DISABLED=1` for dashboard commands. Disable any other optional external telemetry the selected dependencies expose. [LangSmith tracing settings](https://docs.langchain.com/langsmith/trace-without-env-vars) · [Hugging Face telemetry settings](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfhubdisabletelemetry) · [Next.js telemetry](https://nextjs.org/telemetry)
 
+## Phase 7.3 historical evidence path
+
+The historical CSV importer reuses company relevance, headline eligibility, canonical URL handling and the SQLite document repository. A keyed `historical_provenance` table links each imported article to its dataset, upstream identifier and publication date. Historical identity matching stays within its own source channel. A date-only record has a null publication timestamp and retains its supplied date.
+
+The live workflow keeps its current-time lookback and external collection settings. The historical workflow forces cached-only, uses an inclusive UTC calendar window ending on the selected past date, and excludes live evidence at retrieval. Both paths reuse the same FinBERT and LangGraph nodes. Saved runs carry their mode, reference date and window. Historical synthesis uses the saved evidence package, adds temporal context to the production prompt, and keeps the existing run-scoped report cache and validation. [Implementation and verification](rapport/PHASE_7_3_HISTORICAL_ANALYSIS.md)
+
 ## Phase 5 local report synthesis
 
 The backend keeps its collection, sentiment, orchestration, and API modules. Ordinary Python functions implement the transformations. FastAPI and Pydantic retain public request and response declarations, dataclasses keep meaningful fields, and LangGraph retains its state keys and runtime context annotation for injection.

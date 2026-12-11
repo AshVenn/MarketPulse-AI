@@ -1,24 +1,48 @@
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
-from ..schemas import NewsSource, SourceReport
+from ..schemas import HistoricalProvenance, NewsSource, SourceReport
 from ..sentiment_schemas import SentimentPrediction, SentimentSummary
 
 RunStatus = Literal["completed", "partial", "insufficient_data"]
 CollectionMode = Literal["cached_only", "automatic"]
+AnalysisMode = Literal["live", "historical"]
 
 
-class AgentOptions(BaseModel):
+class AnalysisWindow(BaseModel):
+    analysis_mode: AnalysisMode = "live"
+    as_of_date: date | None = None
     lookback_days: int = Field(default=45, ge=1, le=90)
+
+    @model_validator(mode="after")
+    def validate_reference(self) -> "AnalysisWindow":
+        if self.analysis_mode == "historical":
+            if (not self.as_of_date or self.as_of_date >= datetime.now(UTC).date()
+                    or self.as_of_date.toordinal() < self.lookback_days):
+                raise ValueError("Historical analysis requires a past UTC reference date.")
+        elif self.as_of_date is not None:
+            raise ValueError("An as-of date requires historical analysis.")
+        return self
+
+    def historical_period(self):
+        return (datetime.combine(self.as_of_date - timedelta(days=self.lookback_days - 1), time.min, UTC),
+                datetime.combine(self.as_of_date, time.max, UTC))
+
+
+class AgentOptions(AnalysisWindow):
     max_documents: int = Field(default=25, ge=1, le=50)
     collection_mode: CollectionMode = "cached_only"
     refresh: bool = False
 
     @model_validator(mode="after")
     def validate_refresh(self) -> "AgentOptions":
+        if self.analysis_mode == "historical":
+            if self.refresh:
+                raise ValueError("Historical analysis cannot request a refresh.")
+            self.collection_mode = "cached_only"
         if self.refresh and self.collection_mode == "cached_only":
             raise ValueError("refresh requires automatic collection mode")
         return self
@@ -77,6 +101,7 @@ class EvidenceDocument(BaseModel):
     source_seen_at: AwareDatetime | None
     collected_at: AwareDatetime
     prediction: SentimentPrediction | None
+    historical: HistoricalProvenance | None = None
 
 
 class EvidencePackage(BaseModel):
@@ -95,6 +120,9 @@ class AgentRunItem(BaseModel):
     status: RunStatus
     started_at: AwareDatetime
     finished_at: AwareDatetime
+    analysis_mode: AnalysisMode = "live"
+    as_of_date: date | None = None
+    lookback_days: int | None = None
 
 
 class AgentRun(AgentRunItem):

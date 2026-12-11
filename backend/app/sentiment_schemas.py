@@ -70,6 +70,7 @@ class SentimentMetrics(BaseModel):
 
 
 class SentimentSummary(SentimentMetrics):
+    datasets: list[str] = Field(default_factory=list)
     ticker: str
     status: Literal["ok", "insufficient_data"]
     model_name: str

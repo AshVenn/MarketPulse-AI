@@ -51,3 +51,8 @@
 ## December 11, 2026 · Phase 7.1
 
 - Reviewed X access rules and audited the pinned Selenium source. Ran the offline parser and wrapper checks and two upstream fake-driver tests. The access gate ended the live evaluation before any profile requests. Verified the existing cached-only API on a separate SQLite backup. [Feasibility and verification](PHASE_7_1_SOURCE_FEASIBILITY.md)
+
+## December 11, 2026 · Phase 7.3
+
+- Pinned four Webz.io weekly research archives and retained only headline metadata after date, source, relevance and eligibility screening. The import inserted 50 on its first pass and zero on its second. Kept the source archives and SQLite verification copies local.
+- Reused the existing graph with a frozen UTC window and source isolation. Real CPU inference scored all 50 items across the five companies. One local NVIDIA report passed after repair. The browser verified the historical scope, 31 reused NVIDIA predictions and report citations against a separate copy. [Measurements and reproduction](PHASE_7_3_HISTORICAL_ANALYSIS.md)

@@ -22,13 +22,17 @@ MAX_CONTEXT_CITATIONS = 3
 def scoped_records(
     state, context, as_of,
 ):
-    records = context.sentiment.records(state["ticker"], None, None)
-    available = []
-    for record in records:
-        doc = record.document
-        timestamp = doc.published_at or doc.source_seen_at or doc.collected_at
-        if state["period_start"] <= timestamp <= as_of:
-            available.append(record)
+    options = state["request"]
+    if options.analysis_mode == "historical":
+        available = context.sentiment.records(state["ticker"], state["period_start"].date(),
+                                              state["period_end"].date(), historical=True)
+    else:
+        available = []
+        for record in context.sentiment.records(state["ticker"], None, None):
+            doc = record.document
+            timestamp = doc.published_at or doc.source_seen_at or doc.collected_at
+            if state["period_start"] <= timestamp <= as_of:
+                available.append(record)
     available.sort(key=lambda record: record.status == "context_only")
     selected = available[:state["request"].max_documents]
     return selected, {
@@ -133,7 +137,7 @@ def evidence_document(record):
         title=doc.title, url=doc.url, source=doc.source, publisher=doc.publisher,
         provenance_sources=sorted({doc.source, *(item.source for item in doc.provenance)}),
         published_at=doc.published_at, source_seen_at=doc.source_seen_at, collected_at=doc.collected_at,
-        prediction=record.prediction,
+        prediction=record.prediction, historical=doc.historical,
     )
 
 
@@ -144,7 +148,8 @@ def aggregate(state, runtime: Runtime[WorkflowContext]):
     summary = summarize(state["ticker"], records, service.model.revision, service.min_sample)
     scored = [record for record in records if record.prediction is not None]
     context = [record for record in records if record.status == "context_only"][:MAX_CONTEXT_CITATIONS]
-    return trace.finish({"sentiment": summary, "counts": counts, "period_end": trace.started_at,
+    period_end = state["period_end"] if state["request"].analysis_mode == "historical" else trace.started_at
+    return trace.finish({"sentiment": summary, "counts": counts, "period_end": period_end,
                          "selected_evidence": [evidence_document(record) for record in [*scored, *context]]},
                         decision="assess_sample", reason="Aggregate distinct records in the selected period using Phase 3 metrics.")
 
@@ -197,12 +202,15 @@ def prepare_evidence(state, runtime: Runtime[WorkflowContext]):
     trace = NodeTrace(state, "prepare_evidence")
     quality = state["quality"]
     summary = state["sentiment"]
+    historical = state["request"].analysis_mode == "historical"
+    temporal_limit = ("Historical evidence uses original publication dates within the selected UTC calendar days."
+                      if historical else "The lookback uses publication time, then source observation time, then collection time.")
     evidence = EvidencePackage(
         company=runtime.context.company.name, ticker=state["ticker"], period_start=state["period_start"],
         period_end=state["period_end"], sentiment=summary, documents=state["selected_evidence"],
         limitations=["Opposing sentiment labels do not establish factual contradictions.",
                      "Publisher diversity alone does not establish reliability.",
-                     "The lookback uses publication time, then source observation time, then collection time.",
+                     temporal_limit,
                      "Context-only citations are limited to three records."],
     )
     warnings = []
@@ -223,7 +231,7 @@ def next_step(state):
 
 
 def start_route(state):
-    return "generate_synthesis" if state.get("historical") else "inspect_data"
+    return "generate_synthesis" if state.get("saved_run_synthesis") else "inspect_data"
 
 
 def after_evidence(state):
@@ -233,6 +241,8 @@ def after_evidence(state):
 def make_run(state):
     return AgentRun(
         run_id=state["run_id"], ticker=state["ticker"], request=state["request"],
+        analysis_mode=state["request"].analysis_mode, as_of_date=state["request"].as_of_date,
+        lookback_days=state["request"].lookback_days,
         started_at=state["started_at"], finished_at=state["trace"][-1].finished_at, status=state["status"],
         collection_rounds=state["collection_rounds"], source_failures=state["source_failures"],
         evidence_quality=state["quality"], evidence=state["evidence"], warnings=state["warnings"], trace=state["trace"],
@@ -284,16 +294,19 @@ class AgentWorkflow:
             return await self.graph.ainvoke(state, {"recursion_limit": 24}, context=context)
 
     async def synthesize(self, run, context):
-        result = await self.invoke({"historical": True, "run_id": run.run_id, "report_run": run,
+        result = await self.invoke({"saved_run_synthesis": True, "run_id": run.run_id, "report_run": run,
                                     "trace": [], "warnings": []}, context)
         return result["report"]
 
     async def run(self, context, options, *, synthesize=False):
         started = datetime.now(UTC)
+        historical = options.analysis_mode == "historical"
+        period_start, period_end = (options.historical_period() if historical
+                                    else (started - timedelta(days=options.lookback_days), started))
         state = {
             "run_id": uuid4(), "ticker": context.company.ticker, "started_at": started,
-            "period_start": started - timedelta(days=options.lookback_days), "request": options,
-            "enabled_sources": context.collection.enabled_sources(context.company), "collection_rounds": [],
+            "period_start": period_start, "period_end": period_end, "request": options,
+            "enabled_sources": [] if historical else context.collection.enabled_sources(context.company), "collection_rounds": [],
             "source_failures": [], "attempted_ids": set(), "analysis_problem": False,
             "model_unavailable": False, "warnings": [], "trace": [], "synthesize": synthesize,
         }

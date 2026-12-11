@@ -65,10 +65,12 @@ function ChapterExample({index,run,report}: {index:number;run?:Run;report?:Repor
   const headline = docs.find(doc=>doc.prediction)
   const unavailable = <p className="muted">The recorded example is unavailable.</p>
   if(index===4) return <WorkflowExample run={run}/>
-  if(index===0) return <div className="chapter-artifact source-pair">{['gdelt','sec_edgar'].map(source=>{
+  if(index===0) return <div className="chapter-artifact"><div className="flow-chips"><span>Live GDELT and SEC EDGAR</span><ArrowRight/><span>Normalization and SQLite</span></div>
+    <div className="flow-chips"><span>Historical dataset import</span><ArrowRight/><span>Normalization and SQLite</span></div>
+    <div className="source-pair">{['gdelt','sec_edgar'].map(source=>{
     const doc=docs.find(item=>item.source===source)
     return <div key={source}><span className="eyebrow">{label(source)}</span>{doc ? <SourceLink url={doc.url}>{doc.title}</SourceLink> : unavailable}</div>
-  })}</div>
+    })}</div></div>
   if(index===1) return <div className="chapter-artifact"><div className="flow-chips"><span>Read source</span><ArrowRight/><span>Check relevance</span><ArrowRight/><span>Merge duplicates</span></div>
     <div className="source-pair"><div><strong>Eligible headline</strong><p>{headline?.title || 'No recorded headline available.'}</p></div><div><strong>Official context</strong><p>SEC filing metadata remains traceable and is excluded from sentiment classification.</p></div></div></div>
   if(index===2) return <div className="chapter-artifact entity-list"><span>articles <ArrowRight size={14}/> article_observations</span><span>articles <ArrowRight size={14}/> sentiment_predictions</span><span>agent_runs <ArrowRight size={14}/> reports</span><small>One parent record can have many linked records.</small></div>

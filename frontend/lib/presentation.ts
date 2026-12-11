@@ -9,6 +9,7 @@ export const duration = (ms: number) => ms < 1000 ? `${ms} ms` : `${(ms / 1000).
 const labels: Record<string, string> = {
   insufficient_data: 'Insufficient evidence', sufficient_data: 'Sufficient evidence', cached_only: 'Cached data only',
   sec_edgar: 'SEC EDGAR', gdelt: 'GDELT', google_news: 'Google News', yahoo_finance: 'Yahoo Finance',
+  historical_dataset: 'Historical dataset',
   context_only: 'Context only', scored_headline: 'Analyzed headline', unscored: 'Eligible · Not analyzed', not_run: 'Not run', ok: 'OK',
   inspect_data: 'Inspect available data', collect: 'Collect financial news', analyze_sentiment: 'Analyze sentiment',
   aggregate: 'Aggregate results', assess_evidence: 'Assess evidence quality', collect_follow_up: 'Collect additional evidence',

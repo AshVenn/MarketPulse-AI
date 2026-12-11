@@ -13,6 +13,7 @@ import {Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPa
 import {Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar} from '@/components/ui/sidebar'
 import {Reveal} from '@/components/motion'
 import {BrandLogo} from '@/components/brand'
+import {AnalysisScopeControls, useAnalysisScope} from '@/components/analysis-scope'
 
 const routes = [
   {href:'/', title:'Overview', icon:LayoutDashboard}, {href:'/news', title:'Market News', icon:Newspaper},
@@ -35,6 +36,7 @@ function ThemeMenu() {
 
 function Workspace({children}: {children: React.ReactNode}) {
   const pathname = usePathname()
+  const scope = useAnalysisScope()
   const {setOpenMobile}=useSidebar()
   const [connection, setConnection] = useState<'checking'|'connected'|'unavailable'>('checking')
   useEffect(() => {
@@ -71,7 +73,8 @@ function Workspace({children}: {children: React.ReactNode}) {
       <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href="/">Workspace</Link></BreadcrumbLink></BreadcrumbItem>
         <BreadcrumbSeparator/><BreadcrumbItem><BreadcrumbPage>{routes.find(route=>route.href===pathname)?.title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb></div>
       <div className="header-actions"><span className="connection" role="status"><span className={connected?'signal good':'signal'}/>{connection==='checking'?'Checking connection':connected?'Local API connected':'Local API unavailable'}</span><ThemeMenu/></div>
-    </header><div className="content"><Reveal key={pathname}>{children}</Reveal></div></SidebarInset>
+    </header><div className="content">{pathname !== '/architecture' && <AnalysisScopeControls/>}
+      <Reveal key={`${pathname}:${scope.key}`}>{children}</Reveal></div></SidebarInset>
   </>
 }
 

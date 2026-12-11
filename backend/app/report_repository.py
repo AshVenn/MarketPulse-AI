@@ -52,7 +52,8 @@ def get_report(engine, report_id):
     return Report.model_validate(row) if row else None
 
 
-def list_reports(engine, ticker, limit, offset, language=None, validated=None, run_id=None):
+def list_reports(engine, ticker, limit, offset, language=None, validated=None, run_id=None,
+                 analysis_mode=None, as_of_date=None, lookback_days=None):
     filters = [reports.c.ticker == ticker] if ticker else []
     if language is not None:
         filters.append(reports.c.result["language"].as_string() == language)
@@ -60,6 +61,12 @@ def list_reports(engine, ticker, limit, offset, language=None, validated=None, r
         filters.append(reports.c.validated.is_(validated))
     if run_id is not None:
         filters.append(reports.c.run_id == str(run_id))
+    if analysis_mode:
+        filters.append(func.coalesce(reports.c.result["analysis_mode"].as_string(), "live") == analysis_mode)
+    if as_of_date:
+        filters.append(reports.c.result["as_of_date"].as_string() == as_of_date.isoformat())
+    if lookback_days:
+        filters.append(reports.c.result["lookback_days"].as_integer() == lookback_days)
     with engine.connect() as connection:
         connection.exec_driver_sql("BEGIN")
         total = connection.execute(select(func.count()).select_from(reports).where(*filters)).scalar_one()

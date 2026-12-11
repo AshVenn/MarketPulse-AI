@@ -1,10 +1,10 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, Text, UniqueConstraint, delete, func, insert, or_, select, update
+from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, Text, UniqueConstraint, and_, delete, func, insert, or_, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from .schemas import NewsDocument, NewsSource, SourceObservation
+from .schemas import HistoricalProvenance, NewsDocument, NewsSource, SourceObservation
 from .services.preprocessing import normalize_title
 
 metadata = MetaData()
@@ -41,11 +41,20 @@ observations = Table(
     UniqueConstraint("article_id", "source", "canonical_url", "title_key"),
 )
 
+historical_metadata = Table(
+    "historical_provenance", metadata,
+    Column("article_id", ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
+    Column("dataset_name", String, nullable=False),
+    Column("dataset_url", Text, nullable=False),
+    Column("external_id", String, nullable=False),
+    Column("publication_date", String, nullable=False),
+)
+
 
 def storage_values(document, *, exclude):
     return {
         field: value.isoformat(timespec="microseconds") if isinstance(value, datetime) else value
-        for field, value in document.model_dump(exclude=exclude, exclude_computed_fields=True).items()
+        for field, value in document.model_dump(exclude={*exclude, "historical"}, exclude_computed_fields=True).items()
     }
 
 
@@ -65,13 +74,24 @@ def matching_ids(connection, document, title_key):
     match = observations.c.canonical_url == document.canonical_url
     if len(title_key.split()) >= 5:
         match = or_(match, observations.c.title_key == title_key)
+    if document.historical:
+        match = or_(match, and_(
+            historical_metadata.c.dataset_url == document.historical.dataset_url,
+            historical_metadata.c.external_id == document.historical.external_id,
+        ))
+    is_historical = articles.c.source == NewsSource.HISTORICAL_DATASET
+    scope = is_historical if document.source == NewsSource.HISTORICAL_DATASET else ~is_historical
     candidates = connection.execute(
-        select(observations).join(articles, observations.c.article_id == articles.c.id)
-        .where(articles.c.ticker == document.ticker, match)
+        select(observations, historical_metadata.c.external_id, historical_metadata.c.dataset_url)
+        .join(articles, observations.c.article_id == articles.c.id).outerjoin(historical_metadata)
+        .where(articles.c.ticker == document.ticker, scope, match)
     ).mappings()
     return {
         row["article_id"] for row in candidates
         if row["canonical_url"] == document.canonical_url
+        or (document.historical and row["external_id"] == document.historical.external_id
+            and row["dataset_url"] == document.historical.dataset_url)
+        or (document.historical and row["title_key"] == title_key)
         or title_matches(SourceObservation.model_validate(dict(row)), document)
     }
 
@@ -97,7 +117,13 @@ def load_documents(connection, rows):
     ).mappings()
     for row in evidence:
         provenance[row["article_id"]].append(SourceObservation.model_validate(dict(row)))
-    return [NewsDocument(**row, provenance=provenance[row["id"]]) for row in rows]
+    historical_ids = [row["id"] for row in rows if row["source"] == NewsSource.HISTORICAL_DATASET]
+    history = {}
+    if historical_ids:
+        entries = connection.execute(select(historical_metadata)
+                                     .where(historical_metadata.c.article_id.in_(historical_ids))).mappings()
+        history = {entry["article_id"]: HistoricalProvenance.model_validate(dict(entry)) for entry in entries}
+    return [NewsDocument(**row, provenance=provenance[row["id"]], historical=history.get(row["id"])) for row in rows]
 
 
 def save_documents(engine, documents):
@@ -120,6 +146,10 @@ def save_documents(engine, documents):
                 # Preserve stable IDs from previous collection runs when a match bridges groups.
                 current = next((row for row in rows if row["id"] not in created), rows[0])
                 article_id = current["id"]
+                if document.historical:
+                    # Retain the original saved publication date and provenance on reimport.
+                    seen.add(article_id)
+                    continue
                 retired = matches - {article_id}
                 if retired:
                     connection.execute(
@@ -138,6 +168,10 @@ def save_documents(engine, documents):
                 article_id = document.id
                 connection.execute(insert(articles).values(id=article_id, **values))
                 created.add(article_id)
+                if document.historical:
+                    connection.execute(insert(historical_metadata).values(
+                        article_id=article_id, **document.historical.model_dump(mode="json"),
+                    ))
 
             evidence = storage_values(
                 document, exclude={"id", "provenance", "ticker", "company", "description"}
@@ -170,6 +204,8 @@ def list_news(
     engine, ticker, limit, offset, source
 ):
     filters = [articles.c.ticker == ticker]
+    if source != NewsSource.HISTORICAL_DATASET:
+        filters.append(articles.c.source != NewsSource.HISTORICAL_DATASET)
     if source is not None:
         filters.append(select(observations.c.id).where(
             observations.c.article_id == articles.c.id, observations.c.source == source,

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -16,6 +16,14 @@ class NewsSource(StrEnum):
     YAHOO_FINANCE = "yahoo_finance"
     GDELT = "gdelt"
     SEC_EDGAR = "sec_edgar"
+    HISTORICAL_DATASET = "historical_dataset"
+
+
+class HistoricalProvenance(BaseModel):
+    dataset_name: str
+    dataset_url: str
+    external_id: str
+    publication_date: date
 
 
 class SourceObservation(BaseModel):
@@ -40,6 +48,13 @@ class NewsDocument(SourceObservation):
     company: str
     description: str | None = None
     provenance: list[SourceObservation] = Field(default_factory=list)
+    historical: HistoricalProvenance | None = None
+
+    @property
+    def publication_date(self):
+        if self.historical:
+            return self.historical.publication_date
+        return self.published_at.date() if self.published_at else None
 
     @computed_field(description="Screened headline for future sentiment scoring. Null for contextual records.")
     @property

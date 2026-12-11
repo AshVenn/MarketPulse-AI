@@ -82,6 +82,8 @@ def mandatory_limitations(run, language):
             limits.append(f"Insufficient sample: {quality.scored_documents} scored documents, heuristic threshold {quality.minimum_sample}.")
         if quality.scored_without_publication_date:
             limits.append(f"Publication dates are unknown for {quality.scored_without_publication_date} scored headlines.")
+    if run.request.analysis_mode == "historical":
+        limits.append("This report describes imported historical evidence. Models may have seen later events during training.")
     return limits
 
 
@@ -110,6 +112,14 @@ def build_prompt(run, language, settings):
     else:
         # English prose needs the evidence conditions. Python supplies the actual values in the report.
         body["limitations"] = [re.sub(r"\d+", "[figure]", item) for item in body["limitations"]]
+    if run.request.analysis_mode == "historical":
+        system += (" Analyze only the historical evidence window. Use past tense and supplied evidence only. "
+                   "Exclude later events, current market claims, forecasts and investment recommendations.")
+        body["historical_window"] = {
+            "start_date": evidence.period_start.date().isoformat(),
+            "reference_date": run.request.as_of_date.isoformat(),
+            "datasets": evidence.sentiment.datasets,
+        }
     sec = evidence.sentiment.by_source.get("sec_edgar")
     if sec and language == "fr":
         body["sec_edgar_context_count"] = sec.context_only_documents

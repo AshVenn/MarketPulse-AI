@@ -13,9 +13,11 @@ import {Operation, PageSkeleton} from '@/components/loading'
 import {endpoint, request, Report, ReportPage, Run, RunPage} from '@/lib/api'
 import {dateTime, duration, label, percent, period} from '@/lib/presentation'
 import {useApi} from '@/lib/use-api'
+import {useAnalysisScope} from '@/components/analysis-scope'
 
 export default function Agent() {
   const company = useCompany()
+  const scope = useAnalysisScope()
   const initialRun = useSearchParams().get('run') || ''
   const [selection,setSelection] = useState<{ticker:string; id:string}>()
   const [received,setReceived] = useState<Run>()
@@ -28,7 +30,7 @@ export default function Agent() {
   const [failure,setFailure] = useState('')
   const [revision,setRevision] = useState(0)
   const {ticker} = company
-  const history = useApi<RunPage>(ticker ? endpoint('/api/agent/runs',{ticker,limit:25}) : null,revision)
+  const history = useApi<RunPage>(ticker && scope.ready ? endpoint('/api/agent/runs',{ticker,limit:25,...scope.query}) : null,revision)
   const selected = selection?.ticker === ticker ? selection.id : !selection ? initialRun : ''
   const id = selected || history.data?.runs[0]?.run_id
   const saved = useApi<Run>(id && id !== received?.run_id ? `/api/agent/runs/${id}` : null,revision)
@@ -40,18 +42,22 @@ export default function Agent() {
   const savedReport = useApi<Report>(associatedReport && !run?.report ? `/api/reports/${associatedReport.report_id}` : null,revision)
   const reportDetail = run?.report || savedReport.data
   const q = run?.evidence_quality
+  const newScores = run?.trace.reduce((total, step)=>total + (step.output_counts.new_scores ?? 0),0) ?? 0
   const error = company.companyError || history.error || saved.error || reports.error || otherReports.error || savedReport.error || failure
   const runOptions=history.data?.runs.map(item=>({value:item.run_id,label:`${item.ticker} · ${dateTime(item.started_at)} · ${label(item.status)} · ${item.run_id.slice(0,8)}`}))||[]
   if(id&&!runOptions.some(item=>item.value===id))runOptions.unshift({value:id,label:id})
 
   async function execute(event:FormEvent) {
     event.preventDefault()
-    if (pending.current || !ticker) return
+    if (pending.current || !ticker || !scope.ready) return
     pending.current=true
     setBusy(true)
     setFailure('')
     try {
-      const result = await request<Run>(endpoint(`/api/agent/run/${ticker}`,{lookback_days:lookback,max_documents:limit,collection_mode:mode,synthesize,language:'en'}),{method:'POST'})
+      const result = await request<Run>(endpoint(`/api/agent/run/${ticker}`,{
+        lookback_days:lookback,max_documents:limit,collection_mode:scope.historical?'cached_only':mode,
+        synthesize,language:'en',...scope.query,
+      }),{method:'POST'})
       setReceived(result)
       setSelection({ticker,id:result.run_id})
       setRevision(value=>value+1)
@@ -65,12 +71,12 @@ export default function Agent() {
     <div className="agent-layout"><aside className="agent-config stack"><section className="panel controls"><div className="panel-head"><div><h2>Run configuration</h2><p>Set the evidence window and optional synthesis.</p></div></div>
       <form onSubmit={execute}><div className="form-grid">
         <CompanySelect state={{...company,setTicker(value){company.setTicker(value);setSelection({ticker:value,id:''});setFailure('')}}} disabled={busy}/>
-        <label className="field"><span>Lookback (days)</span><Input type="number" min={1} max={90} required value={lookback || ''} onChange={event=>setLookback(Number(event.target.value))} disabled={busy}/></label>
+        {!scope.historical && <label className="field"><span>Lookback (days)</span><Input type="number" min={1} max={90} required value={lookback || ''} onChange={event=>setLookback(Number(event.target.value))} disabled={busy}/></label>}
         <label className="field"><span>Maximum documents</span><Input type="number" min={1} max={50} required value={limit || ''} onChange={event=>setLimit(Number(event.target.value))} disabled={busy}/></label>
-        <FieldSelect name="Collection mode" value={mode} onChange={setMode} disabled={busy} options={[{value:'cached_only',label:'Cached data only'},{value:'automatic',label:'Automatic collection'}]}/>
+        {!scope.historical && <FieldSelect name="Collection mode" value={mode} onChange={setMode} disabled={busy} options={[{value:'cached_only',label:'Cached data only'},{value:'automatic',label:'Automatic collection'}]}/>}
       </div><p className="muted">{mode==='cached_only'?'Use stored evidence without external collection.':'Allow bounded collection subject to source availability and rate limits.'}</p>
       <label className="toggle-line"><Switch checked={synthesize} onCheckedChange={setSynthesize} disabled={busy} aria-label="Generate an English intelligence report"/> Generate English report</label>
-      <Button type="submit" className="w-full" disabled={busy || !ticker}><Play size={15}/>{busy ? 'Analysis in progress…' : 'Run analysis'}</Button></form>
+        <Button type="submit" className="w-full" disabled={busy || !ticker || !scope.ready}><Play size={15}/>{busy ? 'Analysis in progress…' : 'Run analysis'}</Button></form>
     </section>
     <section className="panel controls"><FieldSelect name="Saved execution" value={id||''} options={runOptions} disabled={busy||!id} placeholder={history.loading?'Loading saved runs…':'No saved runs'} onChange={value=>setSelection({ticker,id:value})}/>
       {run&&<p className="muted mt-2">{label(run.request.collection_mode)} · {dateTime(run.started_at)}</p>}</section></aside>
@@ -78,9 +84,12 @@ export default function Agent() {
     {busy && <Operation title="Analyzing market evidence" description="The backend returns the recorded stages after the workflow completes."/>}
     {run && q ? <>
       <section className="agent-context"><div className="row-between"><h2>{run.evidence.company} execution</h2><Status value={run.status}/></div>
+        {run.analysis_mode === 'historical' && <p className="muted"><strong>Historical analysis</strong> · Reference {run.as_of_date} · {run.evidence.sentiment.datasets.join(', ') || 'Imported evidence'} · No external financial collection</p>}
         <p className="muted">{period(run.evidence.period_start,run.evidence.period_end)} · {label(run.request.collection_mode)} · {duration(Date.parse(run.finished_at)-Date.parse(run.started_at))}</p><p className="meta-id">Run {run.run_id}</p></section>
       <div className="metrics"><Metric name="Analyzed documents" value={q.scored_documents} note={`Indicative threshold: ${q.minimum_sample}`}/><Metric name="Eligible coverage" value={percent(q.eligible_document_coverage)}/>
-        <Metric name="Collection rounds" value={run.collection_rounds.length}/><Metric name="Source failures" value={run.source_failures.length}/></div>
+        {run.analysis_mode === 'historical' ? <>
+          <Metric name="New predictions" value={newScores}/><Metric name="Reused predictions" value={q.scored_documents-newScores}/>
+        </> : <><Metric name="Collection rounds" value={run.collection_rounds.length}/><Metric name="Source failures" value={run.source_failures.length}/></>}</div>
       {run.warnings.length > 0 && <Notice><strong>Evidence and execution warnings</strong><ul>{run.warnings.map(warning=><li key={warning}>{warning}</li>)}</ul></Notice>}
       {run.source_failures.length > 0 && <section className="panel" style={{marginBottom:12}}><h2>Source failures</h2><ul>{run.source_failures.map((item,index)=><li key={index}>{label(item.source)} · {label(item.status)}{item.http_status ? ` · HTTP ${item.http_status}`:''}{item.error ? ` · ${item.error}`:''}{item.retry_after_seconds ? ` · Retry after ${item.retry_after_seconds} s`:''}</li>)}</ul></section>}
       {run.collection_rounds.length > 0 && <section className="panel" style={{marginBottom:12}}><h2>Collection activity</h2>{run.collection_rounds.map(round=><p key={round.number}>Round {round.number} · {label(round.strategy)} · {round.accepted_documents} accepted · {round.sources.map(item=>`${label(item.source)}: ${label(item.status)}`).join(', ')}</p>)}</section>}

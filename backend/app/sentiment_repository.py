@@ -3,7 +3,7 @@ from hashlib import sha256
 from sqlalchemy import Column, Float, ForeignKey, Integer, String, Table, select
 from sqlalchemy.dialects.sqlite import insert
 
-from .news_repository import articles, load_documents, metadata, news_order
+from .news_repository import articles, historical_metadata, load_documents, metadata, news_order
 from .schemas import NewsDocument, NewsSource
 from .sentiment_schemas import AnalysisFailure, SentimentDocument, SentimentPrediction
 from .services.finbert import MODEL_NAME
@@ -40,12 +40,21 @@ def hash_text(text):
 
 def read_analysis(
     engine, ticker, revision, max_tokens,
-    date_from, date_to,
+    date_from, date_to, *, historical=False,
 ):
     statement = select(articles).where(articles.c.ticker == ticker)
-    if date_from is not None:
+    if historical:
+        statement = statement.join(historical_metadata).where(articles.c.source == NewsSource.HISTORICAL_DATASET)
+        if date_from is not None:
+            statement = statement.where(historical_metadata.c.publication_date >= date_from.isoformat())
+        if date_to is not None:
+            statement = statement.where(historical_metadata.c.publication_date <= date_to.isoformat())
+        statement = statement.order_by(historical_metadata.c.publication_date.desc(), articles.c.published_at.desc())
+    else:
+        statement = statement.where(articles.c.source != NewsSource.HISTORICAL_DATASET)
+    if date_from is not None and not historical:
         statement = statement.where(articles.c.published_at >= date_from.isoformat())
-    if date_to is not None:
+    if date_to is not None and not historical:
         statement = statement.where(articles.c.published_at <= f"{date_to.isoformat()}T23:59:59.999999+00:00")
     with engine.connect() as connection:
         connection.exec_driver_sql("BEGIN")

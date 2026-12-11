@@ -13,6 +13,7 @@ import {Reveal} from '@/components/motion'
 import {Claim, endpoint, Report, ReportPage, request, Run, RunPage} from '@/lib/api'
 import {date, dateTime, duration, label, number, officialUrl, percent, period} from '@/lib/presentation'
 import {useApi} from '@/lib/use-api'
+import {useAnalysisScope} from '@/components/analysis-scope'
 
 const size = 10
 
@@ -27,6 +28,7 @@ function reportText(report:Report) {
   const synthesis=report.synthesis
   const claims=(heading:string,items:Claim[])=>[heading,...items.map(item=>`${item.text} [${item.citations.join(', ')}]`)]
   return [`${report.company} · ${report.ticker}`,period(report.period_start,report.period_end),`Model ${report.model_name} · Report ${report.report_id}`,
+    ...(report.analysis_mode === 'historical' ? [`Historical analysis through ${report.as_of_date} · ${report.datasets.join(', ')}`] : []),
     `Generation ${label(report.generation_status)} · Validation ${label(report.validation_status)} · ${label(report.evidence_status)}`,
     `Verified mean ${number(statistics.mean_sentiment,6)} · ${statistics.scored_documents}/${statistics.eligible_documents} analyzed · ${percent(statistics.coverage)} eligible coverage`,
     ...(synthesis?['Executive summary',synthesis.executive_summary,...claims('Key findings',synthesis.key_findings),...claims('Sentiment drivers',synthesis.sentiment_drivers),...claims('Risk factors',synthesis.risk_factors)]:[]),
@@ -50,6 +52,9 @@ function ReportView({report:r}: {report:Report}) {
       <div className="row controls"><Button type="button" size="sm" variant="outline" onClick={copy}><Copy size={14}/> Copy report</Button>
       <Button type="button" size="sm" variant="outline" onClick={()=>window.print()}><Printer size={14}/> Print report</Button></div></div>
       <div className="row"><Status value={r.generation_status}/><span>Validation</span><Status value={r.validation_status}/><Status value={r.evidence_status}/>{r.language === 'fr' && <span>Historical · Original French</span>}</div>
+      <p className="muted">{r.analysis_mode === 'historical'
+        ? `Historical analysis · Reference ${r.as_of_date} · ${r.datasets.join(', ') || 'Imported evidence'}`
+        : 'Live-source evidence'}</p>
       <p style={{marginTop:8}}>{r.model_name} · {duration(r.duration_ms)}{r.attempt_metrics.at(-1)?.generation_tokens_per_second != null && ` · ${number(r.attempt_metrics.at(-1)?.generation_tokens_per_second,2)} tokens/s`}</p>
       <div className="row-between"><details><summary>Generation and validation details</summary><div><p className="meta-id">Report {r.report_id}</p>
         {r.model_digest&&<p className="meta-id">Model digest {r.model_digest}</p>}
@@ -73,7 +78,7 @@ function ReportView({report:r}: {report:Report}) {
       <div className="stack">
         <section className="panel"><div className="panel-head"><h2>Evidence and citations</h2></div>
           {Object.keys(r.citations).length ? <div className="citation-list">{Object.entries(r.citations).map(([id,citation])=><div key={id} id={`citation-${id}`}><button type="button" className="citation-anchor" onClick={event=>open(id,event)} aria-label={`Inspect source ${id}`}>{id}</button><div><SourceLink url={citation.url}>{citation.title}</SourceLink>
-            <p className="muted">{citation.publisher || label(citation.source)} · {label(citation.source)} · {date(citation.published_at)}</p></div></div>)}</div> : <Empty>No citations were returned.</Empty>}
+            <p className="muted">{citation.publisher || label(citation.source)} · {label(citation.source)} · {date(citation.published_at ?? citation.historical?.publication_date ?? null)}</p></div></div>)}</div> : <Empty>No citations were returned.</Empty>}
         </section>
         <section className="panel prose report-limit"><div className="panel-head"><h2>Limitations</h2></div><ul>{[...new Set([...r.mandatory_limitations,...(r.synthesis?.limitations||[])])].map(item=><li key={item}>{item}</li>)}</ul>
           {r.evidence_limitations.length>0&&<details><summary>Saved evidence limitations</summary><div><ul>{[...new Set(r.evidence_limitations)].map(item=><li key={item}>{item}</li>)}</ul></div></details>}</section>
@@ -81,7 +86,8 @@ function ReportView({report:r}: {report:Report}) {
     </div>
     <Dialog open={Boolean(citation)} onOpenChange={open=>{if(!open)setCitation('')}}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();citationTrigger.current?.focus()}}>
       <DialogHeader><DialogTitle>Evidence {citationId}</DialogTitle><DialogDescription>Original document attached to the saved report.</DialogDescription></DialogHeader>
-      {citation&&<div className="detail-body"><blockquote>{citation.title}</blockquote><p>{citation.publisher||label(citation.source)} · {date(citation.published_at)}</p>
+      {citation&&<div className="detail-body"><blockquote>{citation.title}</blockquote><p>{citation.publisher||label(citation.source)} · {date(citation.published_at ?? citation.historical?.publication_date ?? null)}</p>
+        {citation.historical&&<SourceLink url={citation.historical.dataset_url}>{citation.historical.dataset_name}</SourceLink>}
         <div className="row"><Status value={citation.kind}/>{prediction&&<Status value={prediction.predicted_label}/>}</div>
         {prediction&&<p>Sentiment {number(prediction.sentiment_score,6)} · Confidence {percent(prediction.confidence)}</p>}
         <SourceLink url={citation.url}>Open original source</SourceLink><p className="meta-id">{citation.document_id}</p></div>}
@@ -91,6 +97,7 @@ function ReportView({report:r}: {report:Report}) {
 
 export default function Reports() {
   const company = useCompany()
+  const scope = useAnalysisScope()
   const query = useSearchParams()
   const [initial,setInitial] = useState(true)
   const [selectedId,setSelectedId] = useState('')
@@ -104,9 +111,9 @@ export default function Reports() {
   const [error,setError] = useState('')
   const [generated,setGenerated] = useState<Report>()
   const {ticker} = company
-  const history = useApi<ReportPage>(ticker ? endpoint('/api/reports',{ticker,language,limit:size,offset}) : null, revision)
-  const latestValid = useApi<ReportPage>(ticker && language==='en' ? endpoint('/api/reports',{ticker,language:'en',validated:true,limit:1}) : null, revision)
-  const runs = useApi<RunPage>(ticker ? endpoint('/api/agent/runs',{ticker,limit:25}) : null)
+  const history = useApi<ReportPage>(ticker && scope.ready ? endpoint('/api/reports',{ticker,language,limit:size,offset,...scope.query}) : null, revision)
+  const latestValid = useApi<ReportPage>(ticker && scope.ready && language==='en' ? endpoint('/api/reports',{ticker,language:'en',validated:true,limit:1,...scope.query}) : null, revision)
+  const runs = useApi<RunPage>(ticker && scope.ready ? endpoint('/api/agent/runs',{ticker,limit:25,...scope.query}) : null)
   const reportId = selectedId || (initial && query.get('report')) || latestValid.data?.reports[0]?.report_id || history.data?.reports[0]?.report_id
   const chosenRun = runId || (initial && query.get('run')) || runs.data?.runs[0]?.run_id || ''
   const saved = useApi<Report>(reportId && reportId !== generated?.report_id ? `/api/reports/${reportId}` : null,revision)

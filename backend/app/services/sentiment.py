@@ -42,13 +42,14 @@ def summarize(
             sources[source].append(record)
         if document.publisher:
             publishers[document.publisher].append(record)
-        if document.published_at:
-            dates[document.published_at.date()].append(record)
+        if document.publication_date:
+            dates[document.publication_date].append(record)
     overall = metrics(records)
     n = overall.scored_documents
     return SentimentSummary(
         **overall.model_dump(), ticker=ticker, model_name=MODEL_NAME, model_revision=revision,
         status="ok" if n else "insufficient_data",
+        datasets=sorted({record.document.historical.dataset_name for record in records if record.document.historical}),
         first_published_date=min(dates, default=None), last_published_date=max(dates, default=None),
         insufficient_sample_warning=f"Only {n} scored documents. The presentation threshold is {min_sample}." if n < min_sample else None,
         by_source={source: metrics(group) for source, group in sorted(sources.items())},
@@ -69,15 +70,17 @@ class SentimentService:
         self.model = model
         self.min_sample = min_sample
 
-    def records(self, ticker, date_from, date_to):
-        return read_analysis(self.engine, ticker, self.model.revision, self.model.max_tokens, date_from, date_to)
+    def records(self, ticker, date_from, date_to, *, historical=False):
+        return read_analysis(self.engine, ticker, self.model.revision, self.model.max_tokens, date_from, date_to,
+                             historical=historical)
 
-    def summary(self, ticker, date_from, date_to):
-        return summarize(ticker, self.records(ticker, date_from, date_to), self.model.revision, self.min_sample)
+    def summary(self, ticker, date_from, date_to, *, historical=False):
+        return summarize(ticker, self.records(ticker, date_from, date_to, historical=historical),
+                         self.model.revision, self.min_sample)
 
-    def analyze(self, ticker, date_from, date_to, force):
-        result = self.score_records(ticker, self.records(ticker, date_from, date_to), force=force)
-        return AnalysisResponse(**result.model_dump(), summary=self.summary(ticker, date_from, date_to))
+    def analyze(self, ticker, date_from, date_to, force, *, historical=False):
+        result = self.score_records(ticker, self.records(ticker, date_from, date_to, historical=historical), force=force)
+        return AnalysisResponse(**result.model_dump(), summary=self.summary(ticker, date_from, date_to, historical=historical))
 
     def score_records(self, ticker, records, *, force=False):
         inputs = {}

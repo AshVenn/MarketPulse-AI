@@ -27,8 +27,14 @@ def get_run(engine, run_id):
     return AgentRun.model_validate(value) if value is not None else None
 
 
-def list_runs(engine, ticker, limit, offset):
+def list_runs(engine, ticker, limit, offset, analysis_mode=None, as_of_date=None, lookback_days=None):
     filters = [agent_runs.c.ticker == ticker] if ticker is not None else []
+    if analysis_mode:
+        filters.append(func.coalesce(agent_runs.c.result["analysis_mode"].as_string(), "live") == analysis_mode)
+    if as_of_date:
+        filters.append(agent_runs.c.result["as_of_date"].as_string() == as_of_date.isoformat())
+    if lookback_days:
+        filters.append(agent_runs.c.result["lookback_days"].as_integer() == lookback_days)
     with engine.connect() as connection:
         connection.exec_driver_sql("BEGIN")
         total = connection.execute(select(func.count()).select_from(agent_runs).where(*filters)).scalar_one()
